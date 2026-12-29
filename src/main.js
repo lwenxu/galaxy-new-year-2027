@@ -6,13 +6,28 @@ import { setupMobileLandscape } from './ui/MobileLandscape.js';
 import { SoundEngine } from './audio/SoundEngine.js';
 import { PhotoStore } from './storage/PhotoStore.js';
 import { readTreeShare, treeShareUrl } from './storage/TreeShare.js';
+import { DEFAULT_SCENE_STYLE, SCENE_STYLES } from './config/scenes.js';
 
+const SCENE_STYLE_STORAGE_KEY = 'galaxy_ny2027_scene_style';
 const canvas = document.getElementById('scene');
 const errorOverlay = document.getElementById('webgl-error');
 const errorTitle = document.getElementById('webgl-error-title');
 const errorText = document.getElementById('webgl-error-text');
-const sharedId = new URL(location.href).searchParams.get('s');
+const pageParams = new URL(location.href).searchParams;
+const sharedId = pageParams.get('s');
 let sharedTree;
+
+function resolveInitialSceneStyle() {
+  const fromQuery = pageParams.get('style');
+  if (fromQuery && SCENE_STYLES[fromQuery]) return fromQuery;
+  try {
+    const stored = localStorage.getItem(SCENE_STYLE_STORAGE_KEY);
+    if (stored && SCENE_STYLES[stored]) return stored;
+  } catch {
+    // 忽略隐私模式存储限制
+  }
+  return DEFAULT_SCENE_STYLE;
+}
 
 function showFatalError(msg) {
   errorText.textContent = msg;
@@ -86,6 +101,7 @@ async function start() {
   const photoStore = sharedTree ? null : new PhotoStore();
 
   const experience = new Experience(canvas, {
+    sceneStyle: resolveInitialSceneStyle(),
     onStatus: (info) => controls?.updateStatus(info),
     onError: (msg) => showFatalError(msg),
     onSpark: () => sound.playSpark((experience._ndc?.x || 0) * 0.65),
@@ -170,6 +186,7 @@ async function start() {
     count: experience.treeParticles.particleCount,
     mode: experience.mode,
     theme: experience.targetTheme.name,
+    sceneStyle: experience.sceneStyle.name,
   });
 }
 

@@ -176,7 +176,7 @@ export async function renderTreeSharePoster({
   ctx.fillStyle = '#fff6ee';
   ctx.font = '600 32px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.fillText(
-    cleanSharer ? `查收「${cleanSharer}」的 2027 新年星河` : '点亮专属 2027 元旦星河瑞灯',
+    cleanSharer ? `查收「${cleanSharer}」的 2027 新年星河` : '点亮专属 2027 元旦新年星河',
     396,
     1218,
     W - 456
@@ -185,7 +185,7 @@ export async function renderTreeSharePoster({
   ctx.fillStyle = 'rgba(246, 232, 218, 0.78)';
   ctx.font = '24px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.fillText(
-    photoCount > 0 ? '旋转赏灯 · 跨年烟花 · 星云看照片' : '旋转赏灯 · 跨年礼花 · 读元旦祝福',
+    photoCount > 0 ? '三大盛景 · 跨年烟花 · 星云看照片' : '三大盛景 · 跨年礼花 · 读元旦祝福',
     396,
     1276,
     W - 456

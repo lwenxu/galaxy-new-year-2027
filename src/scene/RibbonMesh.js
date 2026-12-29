@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { helixPoint, ribbonWidth } from './TreeParticles.js';
+import { DEFAULT_SCENE_STYLE, resolveSceneStyle } from '../config/scenes.js';
+import { TAU, lerp, smooth } from './builders/common.js';
 
 const RIBBON_VS = /* glsl */ `
 uniform float u_time;
@@ -13,18 +14,14 @@ out float v_facing;
 
 void main() {
   vec3 p = position;
-  float a = u_time * 0.058;
-  float c = cos(a);
-  float s = sin(a);
-  p.xz = mat2(c, -s, s, c) * p.xz;
-  p.y += 0.12 * sin(u_time * 0.95);
+  p.y += 0.055 * sin(u_time * 1.15 + aProgress * 9.0);
 
   vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
   vec4 clip = projectionMatrix * mvPos;
   gl_Position = clip;
 
   vec4 axisClip = projectionMatrix * vec4(modelViewMatrix[3].xyz + modelViewMatrix[1].xyz * p.y, 1.0);
-  v_facing = clamp((axisClip.w - clip.w) / max(length(p.xz), 0.05), -1.0, 1.0);
+  v_facing = clamp((axisClip.w - clip.w) / max(length(p.xz), 0.1), -1.0, 1.0);
   v_edge = aEdge;
   v_progress = aProgress;
 }
@@ -46,41 +43,117 @@ void main() {
   float fadeScatter = 1.0 - smoothstep(0.0, 0.48, u_scatter);
   if (fadeScatter <= 0.001) discard;
 
-  float ribbonFront = smoothstep(0.14, 0.78, u_intro);
+  float ribbonFront = smoothstep(0.16, 0.80, u_intro);
   float reveal = 1.0 - smoothstep(ribbonFront - 0.06, ribbonFront + 0.01, v_progress);
   if (reveal <= 0.001) discard;
 
-  float center = pow(max(0.0, 1.0 - abs(v_edge)), 0.78);
-  float shimmer = 0.84 + 0.16 * sin(v_progress * 180.0 - u_time * 1.7);
-  float envelope = smoothstep(0.0, 0.03, v_progress) * (1.0 - smoothstep(0.95, 1.0, v_progress));
-  float depth = 0.50 + 0.50 * smoothstep(-0.65, 0.65, v_facing);
+  float center = pow(max(0.0, 1.0 - abs(v_edge)), 0.82);
+  float shimmer = 0.84 + 0.16 * sin(v_progress * 160.0 - u_time * 1.9);
+  float envelope = smoothstep(0.0, 0.04, v_progress) * (1.0 - smoothstep(0.94, 1.0, v_progress));
+  float depth = 0.56 + 0.44 * smoothstep(-0.65, 0.65, v_facing);
 
   float leadGlow = exp(-pow((v_progress - ribbonFront) * 18.0, 2.0)) * (1.0 - smoothstep(0.74, 0.86, u_intro));
 
-  float c1 = fract(u_time * 0.165);
-  float c2 = fract(u_time * 0.165 + 0.5);
+  float c1 = fract(u_time * 0.16);
+  float c2 = fract(u_time * 0.16 + 0.5);
   float d1 = v_progress - c1;
   if (d1 > 0.5) d1 -= 1.0; else if (d1 < -0.5) d1 += 1.0;
-  float comet1 = exp(-pow(d1 * (d1 > 0.0 ? 32.0 : 11.0), 2.0));
+  float comet1 = exp(-pow(d1 * (d1 > 0.0 ? 30.0 : 10.5), 2.0));
 
   float d2 = v_progress - c2;
   if (d2 > 0.5) d2 -= 1.0; else if (d2 < -0.5) d2 += 1.0;
-  float comet2 = exp(-pow(d2 * (d2 > 0.0 ? 32.0 : 11.0), 2.0)) * 0.72;
+  float comet2 = exp(-pow(d2 * (d2 > 0.0 ? 30.0 : 10.5), 2.0)) * 0.72;
 
   float comet = (comet1 + comet2) * smoothstep(0.85, 1.0, u_intro) * fadeScatter * envelope;
 
-  float intensity = 0.056 * center * shimmer * envelope * fadeScatter * reveal;
+  float intensity = 0.052 * center * shimmer * envelope * fadeScatter * reveal;
   vec3 col = u_ribbonColor * depth * intensity
-           + u_ribbonColor * leadGlow * center * 0.20
+           + u_ribbonColor * leadGlow * center * 0.18
            + (u_ribbonColor * 0.18 + vec3(0.09, 0.07, 0.04)) * comet * center * depth;
 
   fragColor = vec4(col, intensity + leadGlow * 0.08 + comet * center * 0.06);
 }
 `;
 
+/** 依据当前 3D 融合场景定制专属流光金绸路径 */
+function sceneRibbonCurves(styleId) {
+  if (styleId === 'castle') {
+    // 方案 B：城堡主尖塔双螺旋冲顶光带 + 天际气球飘带
+    return [
+      {
+        samples: 420,
+        point: (t) => {
+          const r = lerp(3.85, 0.42, Math.pow(t, 0.85)) + 0.25 * Math.sin(t * Math.PI * 2);
+          const a = TAU * 2.4 * t + 0.4;
+          return [r * Math.cos(a), lerp(2.2, 10.35, t), 1.15 + r * Math.sin(a)];
+        },
+        width: (t) => 0.24 * (0.35 + 0.65 * Math.sin(t * Math.PI)),
+      },
+      {
+        samples: 420,
+        point: (t) => {
+          const r = lerp(3.65, 0.36, Math.pow(t, 0.85)) + 0.22 * Math.sin(t * Math.PI * 2);
+          const a = TAU * 2.4 * t + Math.PI + 0.4;
+          return [r * Math.cos(a), lerp(2.4, 10.25, t), 1.15 + r * Math.sin(a)];
+        },
+        width: (t) => 0.18 * (0.35 + 0.65 * Math.sin(t * Math.PI)),
+      },
+    ];
+  }
+
+  if (styleId === 'temple') {
+    // 方案 C：环绕天坛祈年殿三重蓝瓦的双道盛世祥云金绸
+    return [
+      {
+        samples: 420,
+        point: (t) => {
+          const r = lerp(5.75, 3.35, t) + 0.45 * Math.sin(t * Math.PI * 3.0);
+          const a = 0.35 + t * Math.PI * 1.48;
+          const y = lerp(4.05, 7.85, t) + 0.50 * Math.sin(t * Math.PI * 2.5);
+          return [r * Math.cos(a), y, r * Math.sin(a)];
+        },
+        width: (t) => 0.26 * (0.3 + 0.7 * Math.sin(t * Math.PI)),
+      },
+      {
+        samples: 420,
+        point: (t) => {
+          const r = lerp(5.75, 3.35, t) + 0.45 * Math.sin(t * Math.PI * 3.0);
+          const a = Math.PI + 0.35 + t * Math.PI * 1.48;
+          const y = lerp(4.05, 7.85, t) + 0.50 * Math.sin(t * Math.PI * 2.5);
+          return [r * Math.cos(a), y, r * Math.sin(a)];
+        },
+        width: (t) => 0.26 * (0.3 + 0.7 * Math.sin(t * Math.PI)),
+      },
+    ];
+  }
+
+  // 方案 A（默认 bridge）：左右双盛唐飞檐琼楼盘旋金绸（保留中景蝶舞星流的轻盈通透感）
+  return [
+    {
+      samples: 360,
+      point: (t) => {
+        const r = lerp(3.45, 0.95, t);
+        const a = TAU * 2.0 * t + 0.5;
+        return [8.25 + r * Math.cos(a), lerp(1.5, 9.2, t), 1.25 + r * Math.sin(a)];
+      },
+      width: (t) => 0.20 * (0.3 + 0.7 * Math.sin(t * Math.PI)),
+    },
+    {
+      samples: 360,
+      point: (t) => {
+        const r = lerp(3.45, 0.95, t);
+        const a = -TAU * 2.0 * t + Math.PI - 0.5;
+        return [-8.25 + r * Math.cos(a), lerp(1.5, 9.2, t), 1.25 + r * Math.sin(a)];
+      },
+      width: (t) => 0.20 * (0.3 + 0.7 * Math.sin(t * Math.PI)),
+    },
+  ];
+}
+
 export class RibbonMesh {
-  constructor(initialTheme) {
-    this.geometry = this._buildGeometry();
+  constructor(initialTheme, initialSceneStyle = DEFAULT_SCENE_STYLE) {
+    this.sceneStyle = resolveSceneStyle(initialSceneStyle).id;
+    this.geometry = this._buildGeometry(this.sceneStyle);
     this.uniforms = {
       u_time: { value: 0 },
       u_scatter: { value: 0 },
@@ -104,27 +177,35 @@ export class RibbonMesh {
     this.mesh.frustumCulled = false;
   }
 
-  _buildGeometry() {
-    const samples = 720;
+  setSceneStyle(styleId) {
+    const resolved = resolveSceneStyle(styleId).id;
+    if (resolved === this.sceneStyle) return;
+    this.sceneStyle = resolved;
+    const nextGeom = this._buildGeometry(resolved);
+    this.mesh.geometry = nextGeom;
+    this.geometry.dispose();
+    this.geometry = nextGeom;
+  }
+
+  _buildGeometry(styleId) {
+    const curves = sceneRibbonCurves(styleId);
     const positions = [];
     const edges = [];
     const progresses = [];
     const indices = [];
 
-    for (let track = 0; track < 2; track++) {
+    for (const curve of curves) {
       const offset = positions.length / 3;
-      const shift = track * Math.PI;
+      const samples = curve.samples;
       for (let i = 0; i < samples; i++) {
         const t = i / (samples - 1);
-        const [r0, a0, y0] = helixPoint(t, shift);
-        const w = ribbonWidth(t) * (track === 0 ? 1.05 : 0.74);
-        const cosA = Math.cos(a0);
-        const sinA = Math.sin(a0);
-
+        const [x, y, z] = curve.point(t);
+        const w = curve.width(t);
+        const lenXZ = Math.max(0.001, Math.hypot(x, z));
+        const nx = x / lenXZ;
+        const nz = z / lenXZ;
         for (const side of [-1, 1]) {
-          const r = r0 - side * w * 0.24;
-          const y = y0 + side * w;
-          positions.push(r * cosA, y, r * sinA);
+          positions.push(x - side * w * 0.22 * nx, y + side * w, z - side * w * 0.22 * nz);
           edges.push(side);
           progresses.push(t);
         }

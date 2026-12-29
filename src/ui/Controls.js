@@ -1,4 +1,5 @@
 import { THEMES, THEME_ORDER } from '../config/themes.js';
+import { SCENE_STYLES, SCENE_STYLE_ORDER } from '../config/scenes.js';
 import { normalizeImageFile } from '../storage/PhotoStore.js';
 import { MAX_SHARE_PHOTOS, treeShareUrl } from '../storage/TreeShare.js';
 import { TreeShareDialog } from './TreeShareDialog.js';
@@ -12,6 +13,7 @@ import {
 
 const GREETING_STORAGE_KEY = 'galaxy_ny2027_greeting';
 const BLESSING_STORAGE_KEY = 'galaxy_ny2027_blessing';
+const SCENE_STYLE_STORAGE_KEY = 'galaxy_ny2027_scene_style';
 const DEFAULT_GREETING = 'Happy New Year 2027';
 const NEW_YEAR_TARGET_MS = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
 
@@ -45,6 +47,7 @@ export class Controls {
     this.btnMode = document.getElementById('btn-mode');
     this.btnPhotoFireworks = document.getElementById('btn-photo-fireworks');
     this.modeLabel = document.getElementById('mode-label');
+    this.sceneGroup = document.getElementById('scene-group');
     this.themeGroup = document.getElementById('theme-group');
     this.selectQuality = document.getElementById('select-quality');
     this.btnCam = document.getElementById('btn-cam');
@@ -110,15 +113,18 @@ export class Controls {
     this.blessing = sharedTree ? sharedTree.blessing : this._loadBlessing();
     this._preloadBlessingFonts(this.blessing);
 
+    this.sceneButtons = new Map();
     this.themeButtons = new Map();
     this.editingGreeting = false;
     this.savedGreeting = (sharedTree ? sharedTree.greeting : localStorage.getItem(GREETING_STORAGE_KEY)) || DEFAULT_GREETING;
 
     this._initGreeting();
     this._initNewYearCountdown();
+    this._initSceneButtons();
     this._initThemeDots();
     this._initHintText();
     this._bindEvents();
+    this.applySceneStyleUI(this.experience.sceneStyleId);
     this.applyThemeUI(this.experience.themeId);
     this.syncRotateUI();
     this.syncModeUI();
@@ -452,6 +458,54 @@ export class Controls {
     this.countdownBtn.addEventListener('click', () => this.startFireworks());
   }
 
+  _initSceneButtons() {
+    if (!this.sceneGroup) return;
+    this.sceneGroup.innerHTML = '';
+    for (const id of SCENE_STYLE_ORDER) {
+      const style = SCENE_STYLES[id];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'scene-pill';
+      btn.textContent = style.name;
+      btn.title = `${style.name}：${style.subtitle} (C 切换)`;
+      btn.setAttribute('aria-label', `切换${style.name}场景样式`);
+      btn.dataset.sceneId = id;
+      btn.addEventListener('click', () => {
+        this._selectSceneStyle(id);
+      });
+      this.sceneGroup.appendChild(btn);
+      this.sceneButtons.set(id, btn);
+    }
+  }
+
+  _selectSceneStyle(styleId) {
+    const style = this.experience.setSceneStyle(styleId);
+    if (!style) return;
+    this.applySceneStyleUI(style.id);
+    this.syncModeUI();
+    try {
+      if (!this.shared) localStorage.setItem(SCENE_STYLE_STORAGE_KEY, style.id);
+    } catch {
+      // 忽略隐私模式存储限制
+    }
+    this.sound?.playSfx('theme');
+    this._showToast(`已切换：${style.name} · ${style.subtitle}`, 2600);
+  }
+
+  _cycleSceneStyle() {
+    const idx = SCENE_STYLE_ORDER.indexOf(this.experience.sceneStyleId);
+    const nextId = SCENE_STYLE_ORDER[(idx + 1) % SCENE_STYLE_ORDER.length];
+    this._selectSceneStyle(nextId);
+  }
+
+  applySceneStyleUI(styleId) {
+    for (const [id, btn] of this.sceneButtons) {
+      const active = id === styleId;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+  }
+
   _initThemeDots() {
     this.themeGroup.innerHTML = '';
     for (const id of THEME_ORDER) {
@@ -487,7 +541,7 @@ export class Controls {
           : '单指旋转 · 双指缩放 · 点击撒星光 · 点击倒计时放跨年烟花';
       } else {
         this.hintEl.textContent =
-          '拖拽旋转 · 滚轮缩放 · 点击撒星光 · 点击倒计时放跨年烟花 · Space 暂停 · X 星云';
+          '拖拽旋转 · 滚轮缩放 · 点击撒星光 · C 切换3大盛景 · 点击倒计时放跨年烟花 · Space 暂停 · X 星云';
       }
     };
     this._updateHintText();
@@ -551,7 +605,7 @@ export class Controls {
     if (hideGreeting && this.openingPlaying) {
       this.cancelIntroPoetry();
     }
-    this.modeLabel.textContent = isScatter ? '聚合成灯' : '星云散开';
+    this.modeLabel.textContent = isScatter ? '聚合成景' : '星云散开';
     this.btnMode.classList.toggle('active', hideGreeting);
   }
 
@@ -566,9 +620,10 @@ export class Controls {
     }
   }
 
-  updateStatus({ count, ms, mode, theme, fps }) {
+  updateStatus({ count, ms, mode, theme, sceneStyle, fps }) {
+    const styleName = sceneStyle || this.experience.sceneStyle?.name || '星桥花树';
     const modeText =
-      mode === 'SCATTER' ? '星云态' : mode === 'FOCUS' ? '照片聚焦' : '星河瑞灯';
+      mode === 'SCATTER' ? '星云态' : mode === 'FOCUS' ? '照片聚焦' : styleName;
     const fpsPart = fps ? ` · ${fps} FPS` : '';
     const timePart = ms !== undefined ? ` · ${ms} ms` : '';
     this.statusEl.textContent = `${count.toLocaleString()} 粒子 · ${theme} · ${modeText}${fpsPart}${timePart}`;
@@ -1108,6 +1163,8 @@ export class Controls {
         this.sound?.toggle();
       } else if (k === 'n') {
         this._switchTrack();
+      } else if (k === 'c') {
+        this._cycleSceneStyle();
       }
     });
   }

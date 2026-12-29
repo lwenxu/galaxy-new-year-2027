@@ -1,32 +1,32 @@
 import * as THREE from 'three';
 
 /**
- * 3D WebGL 跨年星河夜空礼花（直接进入主场景 HDR Bloom 渲染管线）
- * - 在宫灯完成点亮时齐放迎新礼花，随后在远景夜空中错落绽放菊花/垂柳/牡丹烟花。
- * - 全程 GPU 驱动拖尾与重力抛物线，几乎零 CPU 开销。
+ * 3D WebGL 跨年星河夜空盛典大礼花（直接进入主场景 HDR Bloom 渲染管线）
+ * - 支持 8 枚并发礼花弹，开场与切换场景时呈现巨型扇面齐放迎新礼花大秀；
+ * - 全程 GPU 驱动拖尾、双层内芯与重力抛物线，几乎零 CPU 开销。
  */
 
-const SHELL_COUNT = 5;
-const RAYS_PER_SHELL = 110;
+const SHELL_COUNT = 8;
+const RAYS_PER_SHELL = 124;
 const TRAIL_STEPS = 4;
 const PARTICLES_PER_SHELL = RAYS_PER_SHELL * TRAIL_STEPS;
 const TOTAL_PARTICLES = SHELL_COUNT * PARTICLES_PER_SHELL;
 
-const LAUNCH_TIME = 0.62;
-const BURST_LIFE = 2.55;
+const LAUNCH_TIME = 0.58;
+const BURST_LIFE = 2.65;
 const TOTAL_LIFE = LAUNCH_TIME + BURST_LIFE;
 
 const FIREWORK_VS = /* glsl */ `
 uniform float u_pixelScale;
 uniform float u_time;
 uniform float u_globalAlpha;
-uniform vec4 u_shellOrigin[${SHELL_COUNT}]; // xyz: 绽放中心, w: age (<0 表示休眠)
-uniform vec4 u_shellColorA[${SHELL_COUNT}]; // rgb: 主色, w: radius
-uniform vec4 u_shellColorB[${SHELL_COUNT}]; // rgb: 芯色, w: style (0 菊花 / 1 垂柳)
+uniform vec4 u_shellOrigin[${SHELL_COUNT}];
+uniform vec4 u_shellColorA[${SHELL_COUNT}];
+uniform vec4 u_shellColorB[${SHELL_COUNT}];
 
 attribute float aShell;
-attribute vec3 aDir;      // 球面发射方向
-attribute vec4 aMeta;     // x: speedScale, y: tailFrac(0..1), z: seed, w: isLaunchTrail
+attribute vec3 aDir;
+attribute vec4 aMeta;
 
 out vec3 v_color;
 out float v_alpha;
@@ -81,26 +81,25 @@ void main() {
       gl_PointSize = 0.0;
       return;
     }
-    float dragK = mix(2.35, 1.75, willow);
+    float dragK = mix(2.30, 1.72, willow);
     float dist = (1.0 - exp(-dragK * t)) * radius * speedScale;
     float gravity = mix(0.55, 1.15, willow) * t * t;
     pos = orig.xyz + aDir * dist;
     pos.y -= gravity;
 
-    float life = ${BURST_LIFE.toFixed(2)} * (0.76 + 0.24 * seed);
+    float life = ${BURST_LIFE.toFixed(2)} * (0.78 + 0.22 * seed);
     float heat = 1.0 - smoothstep(0.32, life, t);
     float twinkle = 0.72 + 0.28 * sin(u_time * 18.0 + seed * 53.0);
-    float tailAtten = pow(1.0 - tail, 1.55);
+    float tailAtten = pow(1.0 - tail, 1.50);
     alpha = smoothstep(0.0, 0.07, t) * heat * tailAtten * twinkle;
 
-    // 内芯热白 -> 主色 -> 尾端鎏金余烬
     float coreFlash = exp(-burstAge * 5.2);
-    vec3 tipCol = mix(colA.rgb, colB.rgb, step(0.68, seed));
-    color = mix(tipCol, vec3(4.2, 3.6, 2.5), coreFlash * 0.72);
+    vec3 tipCol = mix(colA.rgb, colB.rgb, step(0.66, seed));
+    color = mix(tipCol, vec3(4.3, 3.7, 2.6), coreFlash * 0.72);
     if (willow > 0.5) {
-      color = mix(color, vec3(3.4, 2.1, 0.75), smoothstep(0.45, 1.4, t) * 0.65);
+      color = mix(color, vec3(3.5, 2.15, 0.78), smoothstep(0.45, 1.4, t) * 0.65);
     }
-    size = mix(0.34, 0.15, tail) * (0.55 + 0.55 * heat) * (0.85 + 0.35 * seed);
+    size = mix(0.35, 0.15, tail) * (0.56 + 0.54 * heat) * (0.85 + 0.35 * seed);
   }
 
   vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
@@ -128,17 +127,18 @@ void main() {
 `;
 
 const FESTIVE_PAIRS = [
-  [[3.8, 2.5, 0.85], [3.6, 1.15, 0.72]], // 鎏金 + 朱红
-  [[3.7, 1.25, 1.75], [3.9, 2.85, 1.35]], // 霞粉 + 香槟金
-  [[1.45, 3.35, 3.15], [3.8, 2.65, 1.15]], // 青岚 + 晨金
-  [[3.15, 1.75, 3.85], [3.9, 2.45, 1.35]], // 紫霞 + 桃金
-  [[3.9, 2.9, 1.1], [3.95, 3.45, 2.45]], // 纯金垂柳
+  [[3.9, 2.65, 0.88], [3.7, 1.15, 0.72]], // 鎏金 + 朱红
+  [[3.8, 1.32, 1.92], [4.0, 2.95, 1.42]], // 霞粉 + 香槟金
+  [[1.40, 3.35, 3.45], [3.85, 2.70, 1.15]], // 苍青 + 晨金
+  [[3.15, 1.72, 3.95], [3.95, 2.50, 1.38]], // 紫霞 + 桃金
+  [[4.0, 3.0, 1.15], [4.0, 3.5, 2.55]], // 纯金垂柳
+  [[1.55, 2.35, 4.10], [3.85, 1.65, 2.25]], // 宝石蓝 + 樱粉
 ];
 
 export class AmbientFireworks {
   constructor() {
     this.shells = Array.from({ length: SHELL_COUNT }, () => ({
-      origin: new THREE.Vector4(0, 12, -16, -1),
+      origin: new THREE.Vector4(0, 12, 16, -1),
       colorA: new THREE.Vector4(3.8, 2.5, 0.85, 4.2),
       colorB: new THREE.Vector4(3.6, 1.15, 0.72, 0),
     }));
@@ -167,7 +167,7 @@ export class AmbientFireworks {
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.frustumCulled = false;
 
-    this._cooldown = 0.8;
+    this._cooldown = 0.65;
     this._salvoPending = 0;
     this._salvoTimer = 0;
     this._salvoIndex = 0;
@@ -186,7 +186,6 @@ export class AmbientFireworks {
     let ptr = 0;
     for (let s = 0; s < SHELL_COUNT; s++) {
       for (let r = 0; r < RAYS_PER_SHELL; r++) {
-        // 黄金螺旋球面均匀分布 + 轻微抖动
         const h1 = Math.sin((s * 317 + r * 17.31 + 1.1) * 12.9898) * 43758.5453;
         const seed = h1 - Math.floor(h1);
         const h2 = Math.sin((s * 193 + r * 41.73 + 2.7) * 78.233) * 29481.23;
@@ -197,8 +196,7 @@ export class AmbientFireworks {
         const theta = r * goldenAngle + seed2 * 0.35;
         const dx = Math.cos(theta) * rad;
         const dz = Math.sin(theta) * rad;
-        // 双层内芯+外环速度
-        const speedScale = r % 4 === 0 ? 0.52 + seed * 0.25 : 0.82 + seed * 0.32;
+        const speedScale = r % 4 === 0 ? 0.52 + seed * 0.25 : 0.82 + seed * 0.34;
 
         for (let t = 0; t < TRAIL_STEPS; t++) {
           shells[ptr] = s;
@@ -208,7 +206,6 @@ export class AmbientFireworks {
           meta[ptr * 4] = speedScale;
           meta[ptr * 4 + 1] = t / TRAIL_STEPS;
           meta[ptr * 4 + 2] = seed;
-          // 每个烟花前 18 颗射线第 0 节复用为升空尾迹
           meta[ptr * 4 + 3] = r < 18 && t === 0 ? 1 : 0;
           ptr++;
         }
@@ -224,39 +221,58 @@ export class AmbientFireworks {
   }
 
   triggerWelcomeSalvo() {
-    this._salvoPending = 3;
-    this._salvoTimer = 0.05;
+    this._salvoPending = 5;
+    this._salvoTimer = 0.04;
     this._salvoIndex = 0;
   }
 
-  _launch(camera, themeSparkColors, presetSide = null) {
+  triggerSceneSwitchSalvo() {
+    this._salvoPending = 4;
+    this._salvoTimer = 0.02;
+    this._salvoIndex = 0;
+  }
+
+  _launch(camera, themeSparkColors, presetSlot = null) {
     const slot = this.shells.find((s) => s.origin.w < 0 || s.origin.w >= TOTAL_LIFE);
     if (!slot) return;
 
     this._forwardXZ.set(-camera.position.x, 0, -camera.position.z);
-    if (this._forwardXZ.lengthSq() < 1e-4) this._forwardXZ.set(0, 0, -1);
+    if (this._forwardXZ.lengthSq() < 1e-4) this._forwardXZ.set(0, 0, 1);
     else this._forwardXZ.normalize();
     this._rightXZ.set(-this._forwardXZ.z, 0, this._forwardXZ.x);
 
     const distBehind = 15 + Math.random() * 10;
     let sideOffset;
-    if (presetSide === -1) sideOffset = -(7.2 + Math.random() * 3.8);
-    else if (presetSide === 1) sideOffset = 7.2 + Math.random() * 3.8;
-    else if (presetSide === 0) sideOffset = (Math.random() - 0.5) * 4.5;
-    else {
+    let by;
+    if (presetSlot === -2) {
+      sideOffset = -(10.5 + Math.random() * 3.5);
+      by = 10.2 + Math.random() * 2.4;
+    } else if (presetSlot === 2) {
+      sideOffset = 10.5 + Math.random() * 3.5;
+      by = 10.2 + Math.random() * 2.4;
+    } else if (presetSlot === -1) {
+      sideOffset = -(5.2 + Math.random() * 3.4);
+      by = 11.4 + Math.random() * 2.2;
+    } else if (presetSlot === 1) {
+      sideOffset = 5.2 + Math.random() * 3.4;
+      by = 11.4 + Math.random() * 2.2;
+    } else if (presetSlot === 0) {
+      sideOffset = (Math.random() - 0.5) * 4.2;
+      by = 12.6 + Math.random() * 2.0;
+    } else {
       const sign = Math.random() < 0.5 ? -1 : 1;
-      sideOffset = sign * (6.2 + Math.random() * 7.8);
+      sideOffset = sign * (4.2 + Math.random() * 9.8);
+      by = 9.4 + Math.random() * 4.6;
     }
 
     const bx = this._forwardXZ.x * distBehind + this._rightXZ.x * sideOffset;
     const bz = this._forwardXZ.z * distBehind + this._rightXZ.z * sideOffset;
-    const by = presetSide === 0 ? 12.2 + Math.random() * 2.2 : 8.4 + Math.random() * 5.2;
 
     const pair = FESTIVE_PAIRS[this._pairCursor++ % FESTIVE_PAIRS.length];
-    const cA = this._pairCursor % 3 === 0 && themeSparkColors?.[0] ? themeSparkColors[0] : pair[0];
-    const cB = this._pairCursor % 3 === 0 && themeSparkColors?.[1] ? themeSparkColors[1] : pair[1];
-    const radius = 3.2 + Math.random() * 2.1;
-    const willow = Math.random() < 0.42 ? 1 : 0;
+    const cA = this._pairCursor % 4 === 0 && themeSparkColors?.[0] ? themeSparkColors[0] : pair[0];
+    const cB = this._pairCursor % 4 === 0 && themeSparkColors?.[1] ? themeSparkColors[1] : pair[1];
+    const radius = 3.4 + Math.random() * 2.2;
+    const willow = Math.random() < 0.44 ? 1 : 0;
 
     slot.origin.set(bx, by, bz, 0);
     slot.colorA.set(cA[0], cA[1], cA[2], radius);
@@ -278,16 +294,16 @@ export class AmbientFireworks {
       }
     }
 
-    if (introProgress < 0.78 || suppress) return;
+    if (introProgress < 0.72 || suppress) return;
 
     if (this._salvoPending > 0) {
       this._salvoTimer -= dt;
       if (this._salvoTimer <= 0) {
-        const sides = [-1, 1, 0];
-        this._launch(camera, themeSparkColors, sides[this._salvoIndex % sides.length]);
+        const slots = [-1, 1, -2, 2, 0];
+        this._launch(camera, themeSparkColors, slots[this._salvoIndex % slots.length]);
         this._salvoIndex++;
         this._salvoPending--;
-        this._salvoTimer = 0.48;
+        this._salvoTimer = 0.34;
       }
       return;
     }
@@ -295,7 +311,10 @@ export class AmbientFireworks {
     this._cooldown -= dt;
     if (this._cooldown <= 0) {
       this._launch(camera, themeSparkColors);
-      this._cooldown = 2.6 + Math.random() * 2.4;
+      if (Math.random() < 0.45) {
+        this._launch(camera, themeSparkColors);
+      }
+      this._cooldown = 1.85 + Math.random() * 1.95;
     }
   }
 

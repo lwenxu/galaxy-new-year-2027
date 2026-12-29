@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="referrer" content="no-referrer" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2312060a'/%3E%3Cellipse cx='32' cy='33' rx='18' ry='15' fill='%23d8322a' stroke='%23ffd479' stroke-width='3'/%3E%3Cpath d='M25 18h14M25 48h14M32 10v8M32 48v9' stroke='%23ffd479' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230c0612'/%3E%3Cpath d='M32 8l5.2 16.5L54 20l-10.5 12L54 44l-16.8-4.5L32 56l-5.2-16.5L10 44l10.5-12L10 20l16.8 4.5z' fill='%23ffd479' stroke='%23fff6df' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fffaf0'/%3E%3C/svg%3E" />
   <title>星河迎新 2027 · Galaxy New Year</title>
   <link rel="dns-prefetch" href="https://lwen-blog-static.oss-cn-beijing.aliyuncs.com" />
   <link rel="preconnect" href="https://lwen-blog-static.oss-cn-beijing.aliyuncs.com" crossorigin />
@@ -21,7 +21,7 @@
   </noscript>
 </head>
 <body class="intro-pending">
-  <canvas id="scene" aria-label="2027 元旦新年 3D 星河瑞灯与跨年烟花交互画布" tabindex="0"></canvas>
+  <canvas id="scene" aria-label="2027 元旦新年 3D 星河盛景与跨年烟花交互画布" tabindex="0"></canvas>
 
   <h1
     id="greeting"
@@ -42,10 +42,17 @@
     <span id="ny-countdown-time" class="ny-countdown-time">--:--:--</span>
   </button>
 
-  <div class="toolbar" role="toolbar" aria-label="星河瑞灯控制栏">
+  <div class="toolbar" role="toolbar" aria-label="新年星河控制栏">
+    <div class="scene-wrap" role="group" aria-label="场景样式切换">
+      <span class="scene-title">样式</span>
+      <div id="scene-group" class="scene-group"></div>
+    </div>
+
+    <div class="divider" aria-hidden="true"></div>
+
     <button id="btn-rotate" class="tool-btn icon-btn" title="暂停/继续旋转 (Space)" aria-label="暂停自动旋转">❚❚</button>
     <button id="btn-replay" class="tool-btn icon-btn" title="重播点亮开场动画 (I)" aria-label="重播开场动画">✦</button>
-    <button id="btn-mode" class="tool-btn" title="切换星河瑞灯与星云散开 (X)" aria-label="切换瑞灯或星云模式">
+    <button id="btn-mode" class="tool-btn" title="切换新年星河盛景与星云散开 (X)" aria-label="切换盛景或星云模式">
       <span id="mode-label">星云散开</span>
     </button>
     <button id="btn-photo-fireworks" class="tool-btn" type="button" aria-pressed="false">跨年烟花</button>
@@ -131,7 +138,7 @@
     </div>
     <div id="cam-error" class="cam-error hidden"></div>
     <div class="gesture-legend">
-      <span>✊ 聚灯</span>
+      <span>✊ 聚景</span>
       <span>🖐 星云</span>
       <span>🤏 抓照/星光</span>
       <span>👋 旋转/远近缩放</span>
@@ -226,7 +233,7 @@
     </div>
   </div>
 
-  <div id="hint" class="hint">拖拽旋转 · 滚轮缩放 · 点击撒星光 · 点击倒计时放跨年烟花 · Space 暂停 · X 星云</div>
+  <div id="hint" class="hint">拖拽旋转 · 滚轮缩放 · 点击撒星光 · C 切换3大盛景 · 点击倒计时放跨年烟花 · Space 暂停 · X 星云</div>
   <div class="brand-mark" aria-hidden="true">✧ Galaxy New Year 2027 · Inspired by zwxll (Vvxxx1223) ✧</div>
 
   <canvas id="blessing-finale" class="blessing-finale" role="img" hidden></canvas>

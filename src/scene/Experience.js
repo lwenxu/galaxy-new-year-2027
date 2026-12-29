@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { THEMES, QUALITY_PRESETS } from '../config/themes.js';
+import { DEFAULT_SCENE_STYLE, resolveSceneStyle } from '../config/scenes.js';
 import { TreeParticles } from './TreeParticles.js';
 import { RibbonMesh } from './RibbonMesh.js';
 import { SparkBurst } from './SparkBurst.js';
@@ -104,6 +105,8 @@ export class Experience {
     this.quality = 'medium';
     this.themeId = 'classicEmerald';
     this.targetTheme = THEMES[this.themeId];
+    this.sceneStyle = resolveSceneStyle(options.sceneStyle || DEFAULT_SCENE_STYLE);
+    this.sceneStyleId = this.sceneStyle.id;
 
     this.lerpState = {
       palette: this.targetTheme.palette.map((c) => new THREE.Vector3(...c)),
@@ -137,11 +140,12 @@ export class Experience {
     this.introCompleted = false;
 
     const baseDist = this._defaultDistance();
-    this.yaw = -Math.PI * 0.85;
-    this.pitch = 0.20;
-    this.distance = baseDist * 1.22;
-    this.targetYaw = -Math.PI / 2;
-    this.targetPitch = 0.30;
+    const camCfg = this.sceneStyle.camera;
+    this.yaw = camCfg.yaw - 0.55;
+    this.pitch = camCfg.pitch - 0.06;
+    this.distance = baseDist * 1.18;
+    this.targetYaw = camCfg.yaw;
+    this.targetPitch = camCfg.pitch;
     this.targetDistance = baseDist;
     this.lastPortrait = this._isPortraitPhone();
 
@@ -166,7 +170,7 @@ export class Experience {
     this._handMovingY = false;
 
     this._tmpVec = new THREE.Vector3();
-    this._crownVec = new THREE.Vector3(0, 9.55, 0);
+    this._crownVec = new THREE.Vector3(...this.sceneStyle.crownBurst);
     this._raycaster = new THREE.Raycaster();
     this._ndc = new THREE.Vector2();
     this._hitPlane = new THREE.Plane();
@@ -187,7 +191,19 @@ export class Experience {
   }
 
   _defaultDistance() {
-    return this._isPortraitPhone() ? 22.8 : 23.2;
+    const cam = this.sceneStyle?.camera;
+    if (cam) {
+      return this._isPortraitPhone() ? cam.portraitDist : cam.desktopDist;
+    }
+    return this._isPortraitPhone() ? 33.5 : 25.8;
+  }
+
+  _targetY() {
+    const cam = this.sceneStyle?.camera;
+    if (cam) {
+      return this._isPortraitPhone() ? cam.targetYPortrait : cam.targetYDesktop;
+    }
+    return this._isPortraitPhone() ? 4.95 : 4.65;
   }
 
   _initRenderer() {
@@ -212,8 +228,8 @@ export class Experience {
     this.photoScene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(47, 1, 0.1, 180);
 
-    this.treeParticles = new TreeParticles(this.targetTheme);
-    this.ribbonMesh = new RibbonMesh(this.targetTheme);
+    this.treeParticles = new TreeParticles(this.targetTheme, this.sceneStyleId);
+    this.ribbonMesh = new RibbonMesh(this.targetTheme, this.sceneStyleId);
     this.sparkBurst = new SparkBurst();
     this.shootingStars = [1.5, 4, 6.5].map((delay) => new ShootingStar(delay));
     this.ambientFireworks = new AmbientFireworks();
@@ -325,6 +341,7 @@ export class Experience {
       ms,
       mode: this.mode,
       theme: this.targetTheme.name,
+      sceneStyle: this.sceneStyle?.name,
       fps: this.currentFps,
     });
   }
@@ -334,7 +351,7 @@ export class Experience {
     this.quality = preset.id;
     const scale = this.mobile ? preset.scaleMobile : preset.scaleDesktop;
     const t0 = performance.now();
-    const count = this.treeParticles.rebuild(scale, preset.sizeBoost);
+    const count = this.treeParticles.rebuild(scale, preset.sizeBoost, this.sceneStyleId);
     const ms = Math.round(performance.now() - t0);
     this._resize();
     this.onStatus({
@@ -342,8 +359,49 @@ export class Experience {
       ms,
       mode: this.mode,
       theme: this.targetTheme.name,
+      sceneStyle: this.sceneStyle?.name,
       fps: this.currentFps,
     });
+  }
+
+  setSceneStyle(styleId, { silent = false } = {}) {
+    const nextStyle = resolveSceneStyle(styleId);
+    if (nextStyle.id === this.sceneStyleId && this.treeParticles.particleCount > 0) return this.sceneStyle;
+    this.sceneStyle = nextStyle;
+    this.sceneStyleId = nextStyle.id;
+    this._crownVec.set(...nextStyle.crownBurst);
+
+    const preset = QUALITY_PRESETS[this.quality] || QUALITY_PRESETS.medium;
+    const scale = this.mobile ? preset.scaleMobile : preset.scaleDesktop;
+    const t0 = performance.now();
+    const count = this.treeParticles.rebuild(scale, preset.sizeBoost, this.sceneStyleId);
+    this.ribbonMesh.setSceneStyle(this.sceneStyleId);
+    const ms = Math.round(performance.now() - t0);
+
+    // 切换场景时优雅回到正景黄金机位，确保新主体第一眼构图完整
+    const camCfg = nextStyle.camera;
+    this.targetYaw = camCfg.yaw;
+    this.targetPitch = camCfg.pitch;
+    this.targetDistance = this._defaultDistance();
+    if (this.mode !== 'TREE') {
+      this.setMode('TREE');
+    }
+
+    if (!silent && this.introProgress >= 0.7) {
+      this.sparkBurst.trigger(this._crownVec, this.targetTheme.sparkColors);
+      this.treeParticles.triggerPulse(this._crownVec);
+      this.ambientFireworks?.triggerSceneSwitchSalvo();
+    }
+
+    this.onStatus({
+      count,
+      ms,
+      mode: this.mode,
+      theme: this.targetTheme.name,
+      sceneStyle: this.sceneStyle.name,
+      fps: this.currentFps,
+    });
+    return this.sceneStyle;
   }
 
   setTheme(themeId) {
@@ -507,8 +565,9 @@ export class Experience {
 
   resetView() {
     this.focusedPhotoId = null;
-    this.targetYaw = -Math.PI / 2;
-    this.targetPitch = 0.30;
+    const cam = this.sceneStyle.camera;
+    this.targetYaw = cam.yaw;
+    this.targetPitch = cam.pitch;
     this.targetDistance = this._defaultDistance();
     this.setMode('TREE');
   }
@@ -522,11 +581,12 @@ export class Experience {
     this.introUiRevealed = false;
     this.introCompleted = false;
     const baseDist = this._defaultDistance();
-    this.yaw = -Math.PI * 0.85;
-    this.pitch = 0.20;
-    this.distance = baseDist * 1.22;
-    this.targetYaw = -Math.PI / 2;
-    this.targetPitch = 0.30;
+    const cam = this.sceneStyle.camera;
+    this.yaw = cam.yaw - 0.55;
+    this.pitch = cam.pitch - 0.06;
+    this.distance = baseDist * 1.18;
+    this.targetYaw = cam.yaw;
+    this.targetPitch = cam.pitch;
     this.targetDistance = baseDist;
     this.onIntroStart();
   }
@@ -546,15 +606,15 @@ export class Experience {
     this._ndc.set(clamp(ndcX, -0.95, 0.95), clamp(ndcY, -0.95, 0.95));
     this._raycaster.setFromCamera(this._ndc, this.camera);
 
-    const centerY = this._isPortraitPhone() ? 5.15 : 4.65;
+    const centerY = this._targetY();
     this._tmpVec.set(0, centerY, 0);
     this.camera.getWorldDirection(this._camDir);
     this._hitPlane.setFromNormalAndCoplanarPoint(this._camDir.negate(), this._tmpVec);
 
     if (this._raycaster.ray.intersectPlane(this._hitPlane, this._hitPoint)) {
-      this._hitPoint.x = clamp(this._hitPoint.x, -8, 8);
-      this._hitPoint.y = clamp(this._hitPoint.y, 0.3, 10.6);
-      this._hitPoint.z = clamp(this._hitPoint.z, -8, 8);
+      this._hitPoint.x = clamp(this._hitPoint.x, -12, 12);
+      this._hitPoint.y = clamp(this._hitPoint.y, 0.3, 11.2);
+      this._hitPoint.z = clamp(this._hitPoint.z, -12, 12);
     } else {
       this._hitPoint.copy(this._tmpVec);
     }
@@ -664,12 +724,12 @@ export class Experience {
       }
     }
     if (hand.zoomFactor !== null && hand.zoomFactor !== undefined && this.mode !== 'FOCUS') {
-      const desiredDist = 33.5 - hand.zoomFactor * (33.5 - 16.0);
+      const desiredDist = 38.0 - hand.zoomFactor * (38.0 - 15.0);
       const zoomDamp = 1 - Math.exp(-dt * 4.5);
       this.targetDistance = clamp(
         this.targetDistance + (desiredDist - this.targetDistance) * zoomDamp,
         12,
-        36
+        44
       );
     }
   }
@@ -686,9 +746,10 @@ export class Experience {
     const pixelScale = (this.renderH * 0.5) / Math.tan((47 * Math.PI) / 360);
 
     try {
-      this.yaw = -Math.PI / 2;
-      this.pitch = 0.22;
-      this.distance = 25.5;
+      const cam = this.sceneStyle.camera;
+      this.yaw = cam.yaw;
+      this.pitch = cam.pitch;
+      this.distance = cam.desktopDist + 2.2;
       this.scatterFactor = 0;
       this.introProgress = 1;
       this.photoWall.setVisible(false);
@@ -803,11 +864,11 @@ export class Experience {
     const cy = Math.cos(this.yaw);
     const sy = Math.sin(this.yaw);
 
-    const targetY = this._isPortraitPhone() ? 5.15 : 4.65;
+    const targetY = this._targetY();
     const wide = frameTree && !this.mobile && window.innerWidth > 820
       ? clamp((this.camera.aspect - 1.1) / 0.45, 0, 1)
       : 0;
-    const distance = this.distance / (1 + 0.12 * wide * (1 - this.scatterFactor));
+    const distance = this.distance / (1 + 0.10 * wide * (1 - this.scatterFactor));
     this.camera.position.set(
       distance * cp * cy,
       targetY + distance * sp,
@@ -957,7 +1018,7 @@ export class Experience {
         const pts = [...this.dragging.values()];
         const d = Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]);
         if (this.lastPinchDist) {
-          this.targetDistance = clamp(this.targetDistance + (this.lastPinchDist - d) * 0.045, 12, 36);
+          this.targetDistance = clamp(this.targetDistance + (this.lastPinchDist - d) * 0.045, 12, 44);
         }
         this.lastPinchDist = d;
       }
@@ -993,7 +1054,7 @@ export class Experience {
 
     this._onWheel = (e) => {
       e.preventDefault();
-      this.targetDistance = clamp(this.targetDistance + e.deltaY * 0.013, 12, 36);
+      this.targetDistance = clamp(this.targetDistance + e.deltaY * 0.013, 12, 44);
     };
 
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
@@ -1035,7 +1096,7 @@ export class Experience {
       }
 
       if (!this.dragging.size && !this._handDetected && this.autoRotate && this.mode !== 'FOCUS' && !this.hoveredPhotoId) {
-        const rotSpeed = this.mode === 'SCATTER' ? 0.045 : 0.075;
+        const rotSpeed = this.mode === 'SCATTER' ? 0.045 : 0.036;
         this.targetYaw += dt * rotSpeed;
       }
 
