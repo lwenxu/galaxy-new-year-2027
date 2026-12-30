@@ -1,10 +1,232 @@
 import * as THREE from 'three';
-import { TAU, lerp, clamp, RNG } from '../builders/common.js';
+import { TAU, lerp, RNG } from '../builders/common.js';
 
 /**
- * 几何体收集器与合并工具：
- * 为任意 Three.js BufferGeometry 注入 aColor(vec3) 与 aMatParams(vec4)，
- * 并将同材质的所有静物/分部件高效合并为单个 Draw Call，确保 60 FPS！
+ * 1. 精细金丝建筑线雕收集器（生成单个极高速 THREE.LineSegments BufferGeometry）
+ * 用于雕刻所有飞檐翘角瓦垄、桥拱栏杆雕花、哥特尖塔肋骨、摩天轮镂空桁架、热气球金丝菱格、
+ * 汉白玉栏杆望柱、牌楼弯曲飞檐与琉璃莲瓣脉络！
+ */
+export function createFiligreeBatch() {
+  const positions = [];
+  const colors = [];
+  const phases = [];
+
+  function addLine(p0, p1, color, phase = 0) {
+    positions.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]);
+    colors.push(color[0], color[1], color[2], color[0], color[1], color[2]);
+    phases.push(phase, phase);
+  }
+
+  function addPolyline(pts, color, closed = false, phase = 0) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      addLine(pts[i], pts[i + 1], color, phase + i * 0.08);
+    }
+    if (closed && pts.length > 2) {
+      addLine(pts[pts.length - 1], pts[0], color, phase);
+    }
+  }
+
+  function addCircle(cx, cy, cz, r, segs, color, phase = 0, a0 = 0, aSpan = TAU) {
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const a = a0 + (aSpan * i) / segs;
+      pts.push([cx + r * Math.cos(a), cy, cz + r * Math.sin(a)]);
+    }
+    addPolyline(pts, color, false, phase);
+  }
+
+  /** 八角盛唐飞檐翘角线雕（8 道反宇大脊 + 8 条凹曲檐口金线 + 48 道精致瓦垄肋！） */
+  function addFlyingEaveFiligree(cx, baseY, cz, topR, eaveR, roofH, tipLift, sides, ridgeCol, tileCol, phase = 0) {
+    for (let s = 0; s < sides; s++) {
+      const a0 = (s / sides) * TAU + Math.PI / sides;
+      const a1 = ((s + 1) / sides) * TAU + Math.PI / sides;
+
+      // 主大脊翘角曲线
+      const ridgePts = [];
+      for (let k = 0; k <= 10; k++) {
+        const t = k / 10;
+        const r = lerp(topR, eaveR * 1.16, t);
+        const drop = Math.pow(t, 0.72) * roofH;
+        const upturn = Math.pow(Math.max(0, t - 0.50) / 0.50, 2.0) * tipLift;
+        ridgePts.push([cx + r * Math.cos(a0), baseY + roofH - drop + upturn + 0.03, cz + r * Math.sin(a0)]);
+      }
+      addPolyline(ridgePts, ridgeCol, false, phase + s);
+
+      // 檐口凹曲金弧（连接两个翘角尖）
+      const eavePts = [];
+      for (let ei = 0; ei <= 8; ei++) {
+        const u = ei / 8;
+        const corner = Math.pow(Math.abs(u * 2 - 1), 1.85);
+        const r = eaveR * (0.94 + 0.22 * corner);
+        const px = lerp(r * Math.cos(a0), r * Math.cos(a1), u);
+        const pz = lerp(r * Math.sin(a0), r * Math.sin(a1), u);
+        const py = baseY + tipLift * (0.28 + 0.72 * corner) + 0.02;
+        eavePts.push([cx + px, py, cz + pz]);
+      }
+      addPolyline(eavePts, ridgeCol, false, phase + s + 0.5);
+
+      // 每坡 6 道细密瓦垄曲线
+      for (let rib = 1; rib <= 5; rib++) {
+        const u = rib / 6;
+        const corner = Math.pow(Math.abs(u * 2 - 1), 1.85);
+        const ribPts = [];
+        for (let k = 0; k <= 7; k++) {
+          const t = k / 7;
+          const r = lerp(topR, eaveR * (0.94 + 0.22 * corner), t);
+          const px = lerp(r * Math.cos(a0), r * Math.cos(a1), u);
+          const pz = lerp(r * Math.sin(a0), r * Math.sin(a1), u);
+          const drop = Math.pow(t, 0.72) * roofH;
+          const upturn = Math.pow(Math.max(0, t - 0.50) / 0.50, 2.0) * tipLift * (0.28 + 0.72 * corner);
+          ribPts.push([cx + px, baseY + roofH - drop + upturn + 0.02, cz + pz]);
+        }
+        addPolyline(ribPts, tileCol, false, phase + s + rib * 0.1);
+      }
+    }
+  }
+
+  /** 皇家圆顶攒尖屋瓦檐口与轻盈金脊（零 CAD 横向网格！瓦棱由着色器精细渲染，线雕仅勾勒檐口与精雅金脊） */
+  function addConicalRoofFiligree(cx, baseY, cz, profileFn, radialRibs, rings, ribCol, eaveCol, phase = 0) {
+    if (radialRibs > 0) {
+      for (let i = 0; i < radialRibs; i++) {
+        const a = (i / radialRibs) * TAU;
+        const cosA = Math.cos(a);
+        const sinA = Math.sin(a);
+        const pts = [];
+        for (let k = 0; k <= 8; k++) {
+          const u = k / 8;
+          const [r, y] = profileFn(u);
+          pts.push([cx + (r + 0.025) * cosA, baseY + y + 0.015, cz + (r + 0.025) * sinA]);
+        }
+        addPolyline(pts, ribCol, false, phase + i * 0.05);
+      }
+    }
+    const ringCount = Math.max(1, rings);
+    for (let j = 0; j < ringCount; j++) {
+      const u = j === 0 ? 0 : j / ringCount;
+      const [r, y] = profileFn(u);
+      const col = j === 0 ? eaveCol : ribCol;
+      addCircle(cx, baseY + y + 0.02, cz, r + 0.03, Math.max(32, radialRibs || 48), col, phase + j * 0.3);
+    }
+  }
+
+  /** 精雕中国传统三间四柱三楼弯曲飞檐牌楼（无任何方块！全曲面翘角飞檐金雕！） */
+  function addPailouFiligree(px, pz, yaw, goldCol, crimsonCol, phase = 0) {
+    const cY = Math.cos(yaw);
+    const sY = Math.sin(yaw);
+    const toW = (lx, ly, lz) => [px + lx * cY - lz * sY, ly, pz + lx * sY + lz * cY];
+
+    // 四根朱红双线雕柱 + 柱础
+    for (const cx of [-1.52, -0.56, 0.56, 1.52]) {
+      const h = Math.abs(cx) < 0.9 ? 3.05 : 2.46;
+      for (const dx of [-0.055, 0.055]) {
+        addLine(toW(cx + dx, 0.14, 0), toW(cx + dx, h, 0), crimsonCol, phase);
+      }
+      addLine(toW(cx - 0.10, 0.16, 0), toW(cx + 0.10, 0.16, 0), goldCol, phase);
+    }
+    // 双层雕花额枋与雀替斗拱
+    for (const y of [2.08, 2.26, 2.38]) {
+      addLine(toW(-1.62, y, 0), toW(1.62, y, 0), goldCol, phase);
+    }
+    for (const y of [2.72, 2.88]) {
+      addLine(toW(-0.68, y, 0), toW(0.68, y, 0), goldCol, phase);
+    }
+    // 额枋间细密竖格斗拱
+    for (let x = -1.48; x <= 1.48; x += 0.18) {
+      addLine(toW(x, 2.08, 0), toW(x, 2.38, 0), goldCol, phase + x);
+    }
+    for (let x = -0.54; x <= 0.54; x += 0.18) {
+      addLine(toW(x, 2.72, 0), toW(x, 2.88, 0), goldCol, phase + x);
+    }
+
+    // 三个真正优雅上翘的曲面庑殿飞檐金顶！
+    const roofs = [
+      { cx: 0, hw: 1.05, y0: 2.94, h: 0.56, lift: 0.24 },
+      { cx: -1.16, hw: 0.68, y0: 2.42, h: 0.44, lift: 0.20 },
+      { cx: 1.16, hw: 0.68, y0: 2.42, h: 0.44, lift: 0.20 },
+    ];
+    for (const rf of roofs) {
+      // 屋脊弧线（两端翘起）
+      const ridge = [];
+      const eaveF = [];
+      const eaveB = [];
+      for (let k = 0; k <= 10; k++) {
+        const u = (k / 10) * 2 - 1; // -1..1
+        const up = Math.pow(Math.abs(u), 2.2) * rf.lift;
+        ridge.push(toW(rf.cx + u * rf.hw * 0.78, rf.y0 + rf.h + up * 0.65, 0));
+        eaveF.push(toW(rf.cx + u * rf.hw * 1.12, rf.y0 + up, -0.34));
+        eaveB.push(toW(rf.cx + u * rf.hw * 1.12, rf.y0 + up, 0.34));
+      }
+      addPolyline(ridge, goldCol, false, phase);
+      addPolyline(eaveF, goldCol, false, phase + 0.3);
+      addPolyline(eaveB, goldCol, false, phase + 0.6);
+      // 瓦垄细线连接屋脊与前后檐口
+      for (let k = 0; k <= 10; k += 2) {
+        addLine(ridge[k], eaveF[k], goldCol, phase + k * 0.1);
+        addLine(ridge[k], eaveB[k], goldCol, phase + k * 0.1);
+      }
+    }
+  }
+
+  /** 琉璃金莲锐利花瓣金丝勾边与花脉线雕 */
+  function addLotusFiligree(lx, ly, lz, scale, rimCol, veinCol, phase = 0) {
+    const layers = [
+      { count: 8, tilt: 0.42, len: 1.15 * scale, w: 0.44 * scale, yOff: 0.16 * scale },
+      { count: 10, tilt: 0.80, len: 1.55 * scale, w: 0.54 * scale, yOff: 0.08 * scale },
+      { count: 12, tilt: 1.14, len: 1.88 * scale, w: 0.62 * scale, yOff: 0.02 * scale },
+    ];
+    layers.forEach((layer, li) => {
+      const aShift = li * (Math.PI / layer.count);
+      for (let p = 0; p < layer.count; p++) {
+        const ang = (p / layer.count) * TAU + aShift;
+        const cosA = Math.cos(ang);
+        const sinA = Math.sin(ang);
+        const ptAt = (u, v) => {
+          const widthEnv = Math.sin(u * Math.PI) * Math.pow(1 - u * 0.22, 0.55);
+          const cup = (1 - v * v) * 0.20 * scale * Math.sin(u * Math.PI);
+          const r = u * layer.len * Math.sin(layer.tilt) + cup * 0.35;
+          const y = u * layer.len * Math.cos(layer.tilt) - Math.pow(u, 2.3) * 0.24 * scale * layer.tilt + cup;
+          const lat = v * layer.w * widthEnv;
+          return [lx + r * cosA - lat * sinA, ly + layer.yOff + Math.max(0.02, y), lz + r * sinA + lat * cosA];
+        };
+        const leftEdge = [];
+        const rightEdge = [];
+        const midVein = [];
+        for (let k = 0; k <= 8; k++) {
+          const u = k / 8;
+          leftEdge.push(ptAt(u, -1));
+          rightEdge.push(ptAt(u, 1));
+          midVein.push(ptAt(u, 0));
+        }
+        addPolyline(leftEdge, rimCol, false, phase + p * 0.2);
+        addPolyline(rightEdge, rimCol, false, phase + p * 0.2);
+        addPolyline(midVein, veinCol, false, phase + p * 0.2);
+      }
+    });
+  }
+
+  function build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('aColor', new THREE.Float32BufferAttribute(colors, 3));
+    g.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1));
+    g.computeBoundingSphere();
+    return g;
+  }
+
+  return {
+    addLine,
+    addPolyline,
+    addCircle,
+    addFlyingEaveFiligree,
+    addConicalRoofFiligree,
+    addPailouFiligree,
+    addLotusFiligree,
+    build,
+  };
+}
+
+/**
+ * 2. 深绒暗核 / 半透琉璃网格合并收集器
  */
 export function createGeometryBatch() {
   const parts = [];
@@ -67,22 +289,6 @@ export function createGeometryBatch() {
     g.dispose();
   }
 
-  /** 两点之间构建光滑圆柱连杆（栏杆、柱子、塔桅、花枝、支架） */
-  function addTubeSegment(p0, p1, r0, r1, segs, color, matType, freq, gain, phase = 0) {
-    const v0 = new THREE.Vector3(...p0);
-    const v1 = new THREE.Vector3(...p1);
-    const dir = new THREE.Vector3().subVectors(v1, v0);
-    const len = dir.length();
-    if (len < 1e-4) return;
-    const g = new THREE.CylinderGeometry(r1, r0, len, segs, 1, false);
-    const mid = new THREE.Vector3().addVectors(v0, v1).multiplyScalar(0.5);
-    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    const m = new THREE.Matrix4().compose(mid, quat, new THREE.Vector3(1, 1, 1));
-    push(g, color, matType, freq, gain, phase, m);
-    g.dispose();
-  }
-
-  /** 沿 3D 样条曲线生成光滑立体管道（巨龙身躯、盘曲花枝、桥拱栏杆、灯链） */
   function addCurveTube(points, radiusFn, tubularSegs, radialSegs, color, matType, freq, gain, phase = 0) {
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
     const frames = curve.computeFrenetFrames(tubularSegs, false);
@@ -97,14 +303,11 @@ export function createGeometryBatch() {
       const N = frames.normals[i];
       const B = frames.binormals[i];
       const r = typeof radiusFn === 'function' ? radiusFn(t) : radiusFn;
-
       for (let j = 0; j <= radialSegs; j++) {
         const a = (j / radialSegs) * TAU;
-        const c = Math.cos(a);
-        const s = Math.sin(a);
-        const nx = c * N.x + s * B.x;
-        const ny = c * N.y + s * B.y;
-        const nz = c * N.z + s * B.z;
+        const nx = Math.cos(a) * N.x + Math.sin(a) * B.x;
+        const ny = Math.cos(a) * N.y + Math.sin(a) * B.y;
+        const nz = Math.cos(a) * N.z + Math.sin(a) * B.z;
         positions.push(pt.x + r * nx, pt.y + r * ny, pt.z + r * nz);
         normals.push(nx, ny, nz);
         uvs.push(j / radialSegs, t);
@@ -129,40 +332,31 @@ export function createGeometryBatch() {
     g.dispose();
   }
 
-  /** 构建盛唐八角飞檐翘角立体屋顶（8 道显著反宇上翘大脊 + 凹弧屋坡 + 檐口描金！） */
-  function addFlyingEaveRoof(cx, baseY, cz, topR, eaveR, roofH, tipLift, sides, color, ridgeColor, phase = 0) {
+  /** 深绒八角飞檐暗核屋面（遮挡后方建筑，表面精致纹理交由上层金丝线雕呈现！） */
+  function addFlyingEaveCore(cx, baseY, cz, topR, eaveR, roofH, tipLift, sides, color, phase = 0) {
     const radialSteps = 10;
     const edgeSteps = 6;
     const positions = [];
     const uvs = [];
     const indices = [];
-
     for (let s = 0; s < sides; s++) {
       const a0 = (s / sides) * TAU + Math.PI / sides;
       const a1 = ((s + 1) / sides) * TAU + Math.PI / sides;
       const baseIndex = positions.length / 3;
-
       for (let ri = 0; ri <= radialSteps; ri++) {
-        const t = ri / radialSteps; // 0=顶, 1=檐口
+        const t = ri / radialSteps;
         for (let ei = 0; ei <= edgeSteps; ei++) {
-          const u = ei / edgeSteps; // 0..1 两道翼角大脊之间
+          const u = ei / edgeSteps;
           const corner = Math.pow(Math.abs(u * 2 - 1), 1.85);
           const r = lerp(topR, eaveR * (0.94 + 0.22 * corner), Math.pow(t, 0.94));
-          const x0 = r * Math.cos(a0);
-          const z0 = r * Math.sin(a0);
-          const x1 = r * Math.cos(a1);
-          const z1 = r * Math.sin(a1);
-          const px = lerp(x0, x1, u);
-          const pz = lerp(z0, z1, u);
+          const px = lerp(r * Math.cos(a0), r * Math.cos(a1), u);
+          const pz = lerp(r * Math.sin(a0), r * Math.sin(a1), u);
           const drop = Math.pow(t, 0.72) * roofH;
           const upturn = Math.pow(Math.max(0, t - 0.50) / 0.50, 2.0) * tipLift * (0.28 + 0.72 * corner);
-          const py = baseY + roofH - drop + upturn;
-
-          positions.push(cx + px, py, cz + pz);
-          uvs.push(u, 1.0 - t); // uv.y = 0 在檐口，自动触发金檐高光！
+          positions.push(cx + px, baseY + roofH - drop + upturn, cz + pz);
+          uvs.push(u, 1.0 - t);
         }
       }
-
       const stride = edgeSteps + 1;
       for (let ri = 0; ri < radialSteps; ri++) {
         for (let ei = 0; ei < edgeSteps; ei++) {
@@ -174,57 +368,22 @@ export function createGeometryBatch() {
         }
       }
     }
-
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setIndex(indices);
     g.computeVertexNormals();
-    push(g, color, 1, 20, 0.92, phase);
+    push(g, color, 1, 20, 0.85, phase);
     g.dispose();
-
-    // 8 道耀眼立体鎏金翘角大脊
-    for (let s = 0; s < sides; s++) {
-      const a = (s / sides) * TAU + Math.PI / sides;
-      const pts = [];
-      for (let k = 0; k <= 8; k++) {
-        const t = k / 8;
-        const r = lerp(topR, eaveR * 1.16, t);
-        const drop = Math.pow(t, 0.72) * roofH;
-        const upturn = Math.pow(Math.max(0, t - 0.50) / 0.50, 2.0) * tipLift;
-        pts.push([cx + r * Math.cos(a), baseY + roofH - drop + upturn + 0.03, cz + r * Math.sin(a)]);
-      }
-      addCurveTube(pts, (t) => lerp(0.038, 0.068, t), 12, 5, ridgeColor, 4, 8, 1.15, phase + s);
-    }
   }
 
-  /** 构建标志性立体圆鼓暖红宫灯（深绯红透光丝绸灯体 + 暖金灯芯 + 上下鎏金盖，红得喜庆绝不泛白！） */
-  function addSolidLantern(cx, cy, cz, scale = 0.5, phase = 0) {
-    const profile = [];
-    for (let i = 0; i <= 10; i++) {
-      const v = i / 10;
-      const r = scale * (0.18 + 0.34 * Math.sin(Math.PI * v));
-      const y = (v - 0.5) * scale * 0.96;
-      profile.push(new THREE.Vector2(r, y));
-    }
-    const body = new THREE.LatheGeometry(profile, 14);
-    const m = new THREE.Matrix4().makeTranslation(cx, cy, cz);
-    push(body, [1.55, 0.16, 0.05], 3, 10, 1.12, phase, m);
-    body.dispose();
-
-    addCylinder(scale * 0.24, scale * 0.28, scale * 0.12, 12, [cx, cy + scale * 0.50, cz], [1.65, 1.12, 0.32], 4, 6, 1.05, false, phase);
-    addCylinder(scale * 0.26, scale * 0.20, scale * 0.12, 12, [cx, cy - scale * 0.50, cz], [1.65, 1.12, 0.32], 4, 6, 1.05, false, phase);
-    addCylinder(scale * 0.035, scale * 0.09, scale * 0.44, 8, [cx, cy - scale * 0.76, cz], [1.55, 0.28, 0.08], 4, 6, 0.95, false, phase);
-  }
-
-  /** 构建单朵 3D 立体琉璃金莲（深粉琉璃通透杯瓣 + 锐利鎏金花缘 + 璀璨金蕊，瓣瓣清晰不发白！） */
-  function addSolidLotus(lx, ly, lz, scale = 1.0, phase = 0) {
+  /** 通透琉璃莲瓣曲面（搭配 glowGlass 材质与 addLotusFiligree 金丝描边！） */
+  function addCrystalLotusPetals(lx, ly, lz, scale = 1.0, phase = 0) {
     const layers = [
-      { count: 8, tilt: 0.42, len: 1.15 * scale, w: 0.44 * scale, yOff: 0.16 * scale, col: [1.18, 0.34, 0.54] },
-      { count: 10, tilt: 0.80, len: 1.55 * scale, w: 0.54 * scale, yOff: 0.08 * scale, col: [0.95, 0.22, 0.42] },
-      { count: 12, tilt: 1.14, len: 1.88 * scale, w: 0.62 * scale, yOff: 0.02 * scale, col: [0.76, 0.16, 0.34] },
+      { count: 8, tilt: 0.42, len: 1.15 * scale, w: 0.44 * scale, yOff: 0.16 * scale, col: [1.35, 0.36, 0.62] },
+      { count: 10, tilt: 0.80, len: 1.55 * scale, w: 0.54 * scale, yOff: 0.08 * scale, col: [1.15, 0.24, 0.48] },
+      { count: 12, tilt: 1.14, len: 1.88 * scale, w: 0.62 * scale, yOff: 0.02 * scale, col: [0.92, 0.18, 0.38] },
     ];
-
     const uSteps = 7;
     const vSteps = 4;
     layers.forEach((layer, li) => {
@@ -236,7 +395,6 @@ export function createGeometryBatch() {
         const positions = [];
         const uvs = [];
         const indices = [];
-
         for (let ui = 0; ui <= uSteps; ui++) {
           const u = ui / uSteps;
           const widthEnv = Math.sin(u * Math.PI) * Math.pow(1 - u * 0.22, 0.55);
@@ -265,16 +423,106 @@ export function createGeometryBatch() {
         g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
         g.setIndex(indices);
         g.computeVertexNormals();
-        push(g, layer.col, 3, 4, 0.88, phase + p * 0.3);
+        push(g, layer.col, 0, 4, 0.44, phase + p * 0.3);
         g.dispose();
       }
     });
-
-    // 金光璀璨莲蓬花蕊（适度高亮，衬托外圈粉金莲瓣）
-    addSphere(0.36 * scale, 14, 10, [lx, ly + 0.34 * scale, lz], [2.15, 1.48, 0.42], 4, 8, 1.25, 0.72, phase);
   }
 
-  /** 合并所有收集的几何体为单个高性能 BufferGeometry */
+  /** 牌楼真曲面鎏金庑殿飞檐实体顶（搭配 matType=1 皇家金瓦材质，与朱红雕柱清晰凸显于汉白玉坛前！） */
+  function addCurvedPailouCore(px, pz, yaw, goldRoofCol, crimsonCol, phase = 0) {
+    const cY = Math.cos(yaw);
+    const sY = Math.sin(yaw);
+    const toW = (lx, ly, lz) => [px + lx * cY - lz * sY, ly, pz + lx * sY + lz * cY];
+
+    // 四根朱红圆柱 + 鎏金额枋
+    for (const cx of [-1.52, -0.56, 0.56, 1.52]) {
+      const h = Math.abs(cx) < 0.9 ? 3.05 : 2.46;
+      const [wx, wy, wz] = toW(cx, 0.14 + h * 0.5, 0);
+      addCylinder(0.085, 0.095, h, 10, [wx, wy, wz], crimsonCol, 0, 6, 0.95, false, phase);
+    }
+    const [b1x, b1y, b1z] = toW(0, 2.24, 0);
+    addBox(3.26, 0.24, 0.20, [b1x, b1y, b1z], [0.92, 0.22, 0.10], 0, 12, 0.95, -yaw, phase);
+    const [b2x, b2y, b2z] = toW(0, 2.82, 0);
+    addBox(1.36, 0.22, 0.20, [b2x, b2y, b2z], [0.92, 0.22, 0.10], 0, 8, 0.95, -yaw, phase);
+
+    // 三个真正优雅上翘的曲面鎏金庑殿屋面（matType=1 琉璃瓦棱）
+    const roofs = [
+      { cx: 0, hw: 1.08, y0: 2.94, h: 0.58, lift: 0.24, depth: 0.42 },
+      { cx: -1.16, hw: 0.72, y0: 2.42, h: 0.46, lift: 0.20, depth: 0.36 },
+      { cx: 1.16, hw: 0.72, y0: 2.42, h: 0.46, lift: 0.20, depth: 0.36 },
+    ];
+    for (const rf of roofs) {
+      const uSegs = 12;
+      const vSegs = 6;
+      for (const sideZ of [-1, 1]) {
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+        for (let ui = 0; ui <= uSegs; ui++) {
+          const u = (ui / uSegs) * 2 - 1;
+          const up = Math.pow(Math.abs(u), 2.15) * rf.lift;
+          for (let vi = 0; vi <= vSegs; vi++) {
+            const t = vi / vSegs; // 0=ridge, 1=eave
+            const halfSpan = lerp(rf.hw * 0.78, rf.hw * 1.14, t);
+            const lx = rf.cx + u * halfSpan;
+            const lz = sideZ * t * rf.depth;
+            const sag = Math.sin(t * Math.PI) * 0.08;
+            const ly = rf.y0 + rf.h * (1 - Math.pow(t, 0.85)) - sag + up * lerp(0.55, 1.0, t);
+            const [wx, wy, wz] = toW(lx, ly, lz);
+            positions.push(wx, wy, wz);
+            uvs.push(ui / uSegs, 1.0 - t);
+          }
+        }
+        const stride = vSegs + 1;
+        for (let ui = 0; ui < uSegs; ui++) {
+          for (let vi = 0; vi < vSegs; vi++) {
+            const a = ui * stride + vi;
+            const b = (ui + 1) * stride + vi;
+            const c = (ui + 1) * stride + (vi + 1);
+            const d = ui * stride + (vi + 1);
+            indices.push(a, b, d, b, c, d);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        g.setIndex(indices);
+        g.computeVertexNormals();
+        push(g, goldRoofCol, 1, 18, 1.05, phase);
+        g.dispose();
+      }
+    }
+  }
+
+  /** 沿 3D 曲线生成轻盈流光仙带（双龙赤金气韵丝带） */
+  function addFlowRibbon(points, widthFn, segs, color, phase = 0) {
+    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const indices = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const pt = curve.getPointAt(t);
+      const w = typeof widthFn === 'function' ? widthFn(t) : widthFn;
+      positions.push(pt.x, pt.y + w, pt.z, pt.x, pt.y - w, pt.z);
+      normals.push(0, 0, -1, 0, 0, -1);
+      uvs.push(0, t, 1, t);
+    }
+    for (let i = 0; i < segs; i++) {
+      const a = i * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(indices);
+    push(g, color, 2, 6, 0.78, phase);
+    g.dispose();
+  }
+
   function build() {
     let totalVerts = 0;
     for (const g of parts) totalVerts += g.getAttribute('position').count;
@@ -318,17 +566,17 @@ export function createGeometryBatch() {
     addCylinder,
     addTorus,
     addSphere,
-    addTubeSegment,
     addCurveTube,
-    addFlyingEaveRoof,
-    addSolidLantern,
-    addSolidLotus,
+    addFlyingEaveCore,
+    addCrystalLotusPetals,
+    addCurvedPailouCore,
+    addFlowRibbon,
     build,
   };
 }
 
 /**
- * 构建非遗打铁花 / 音乐喷泉连续抛物线流光丝带束（每个喷口 80+ 道绚烂弧形光轨！）
+ * 3. 构建非遗打铁花 / 音乐喷泉纤细丝滑流光抛物线束
  */
 export function buildFountainArcsGeometry(fountains, seed = 772027) {
   const rng = new RNG(seed);
@@ -339,27 +587,24 @@ export function buildFountainArcsGeometry(fountains, seed = 772027) {
   const arcSpeeds = [];
   const arcColors = [];
   const indices = [];
-
-  const segs = 20;
+  const segs = 22;
 
   for (const f of fountains) {
     const [ox, oy, oz] = f.origin;
-    const count = f.arcs ?? 84;
-    const spreadR = f.spreadR ?? 4.6;
-    const minH = f.minH ?? 2.8;
-    const maxH = f.maxH ?? 5.6;
-    const ribbonW = f.width ?? 0.085;
+    const count = f.arcs ?? 108;
+    const spreadR = f.spreadR ?? 4.85;
+    const minH = f.minH ?? 2.9;
+    const maxH = f.maxH ?? 5.8;
+    const ribbonW = f.width ?? 0.022;
     const isWater = Boolean(f.water);
 
     for (let i = 0; i < count; i++) {
-      // 黄金角均匀分布四周，保证任意视角都呈丰满伞形火瀑！
-      const az = (i / count) * TAU + rng.normal(0, 0.08);
-      const radialFrac = 0.25 + 0.75 * Math.pow(rng.rand(), 0.65);
-      const reach = spreadR * radialFrac * rng.between(0.82, 1.18);
+      const az = (i / count) * TAU + rng.normal(0, 0.07);
+      const radialFrac = 0.22 + 0.78 * Math.pow(rng.rand(), 0.65);
+      const reach = spreadR * radialFrac * rng.between(0.84, 1.18);
       const peakH = lerp(maxH, minH, radialFrac * 0.52) * rng.between(0.82, 1.16);
       const cosA = Math.cos(az);
       const sinA = Math.sin(az);
-      // 丝带横向宽展垂直于抛物线平面 + 略微面向前方
       const sideX = -sinA;
       const sideZ = cosA;
 
@@ -375,22 +620,16 @@ export function buildFountainArcsGeometry(fountains, seed = 772027) {
 
       const baseVert = positions.length / 3;
       for (let s = 0; s <= segs; s++) {
-        const t = s / segs; // 0=喷口, 1=落地尾端
+        const t = s / segs;
         const r = reach * t;
-        // 真实抛物线：4 * peakH * t * (1 - 0.82 * t)
         const y = Math.max(0.05, oy + peakH * (2.65 * t - 2.35 * t * t));
         const px = ox + r * cosA;
         const pz = oz + r * sinA;
         const w = ribbonW * (0.45 + 0.85 * Math.sin(t * Math.PI));
 
         for (const side of [-1, 1]) {
-          // 交叉双面丝带（交替倾角，确保从正面与侧面都有丰满厚度）
           const tilt = (i % 2 === 0 ? 1 : -1) * 0.35;
-          positions.push(
-            px + side * sideX * w,
-            y + side * w * tilt,
-            pz + side * sideZ * w
-          );
+          positions.push(px + side * sideX * w, y + side * w * tilt, pz + side * sideZ * w);
           uvs.push(t, side > 0 ? 1 : 0);
           arcTs.push(t);
           arcSeeds.push(arcSeed);

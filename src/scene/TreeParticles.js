@@ -145,6 +145,7 @@ void main() {
   int kind = int(aKind + 0.5);
   int animType = int(aAnim.x + 0.5);
   bool sceneBody = kind == 1 || kind == 2 || kind == 3 || kind == 8 || kind == 11
+    || kind == 15 || kind == 16
     || (kind == 10 && position.y >= 0.5);
   if (!u_treeVisible && (sceneBody || kind == 6)) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -179,17 +180,17 @@ void main() {
     // 摩天轮转轮与星芒辐条持续旋转
     float wy = aAnim.y;
     vec3 rel = position - u_animCenterA;
-    rel.xz = rot2(rel.xz, -wy);
-    rel.xy = rot2(rel.xy, u_time * aSpeed);
     rel.xz = rot2(rel.xz, wy);
+    rel.xy = rot2(rel.xy, u_time * aSpeed);
+    rel.xz = rot2(rel.xz, -wy);
     pTree = u_animCenterA + rel;
   } else if (animType == 3) {
     // 摩天轮全景座舱：随轮公转且始终保持垂直悬垂微晃！
     float wy = 0.22;
     vec3 rel = position - u_animCenterA;
-    rel.xz = rot2(rel.xz, -wy);
-    rel.xy = rot2(rel.xy, u_time * aSpeed);
     rel.xz = rot2(rel.xz, wy);
+    rel.xy = rot2(rel.xy, u_time * aSpeed);
+    rel.xz = rot2(rel.xz, -wy);
     vec3 cab = aAnim.yzw;
     float swing = sin(u_time * 1.7 + aPhase) * 0.055 * max(0.0, -cab.y);
     cab.x += swing;
@@ -420,12 +421,14 @@ void main() {
 
   if (v_rippleBoost > 0.01) sz *= 1.0 + min(0.50, v_rippleBoost * 0.28);
 
-  float maxSize = (kind == 6) ? 92.0
+  float maxSize = (kind == 6) ? 84.0
     : ((kind == 12) ? 50.0
+    : ((kind == 16) ? 46.0
+    : ((kind == 15) ? 18.0
     : ((kind == 5) ? 16.0
     : ((kind == 13) ? 10.0
     : ((kind == 11 || kind == 10) ? 24.0
-    : ((kind == 4 || kind == 7) ? 9.0 : 12.0)))));
+    : ((kind == 4 || kind == 7) ? 9.0 : 12.0)))))));
   gl_PointSize = clamp(sz, 1.5, maxSize);
 
   vec3 col = resolveRoleColor(aColorSpec.x, aColorSpec.z, aCustomColor, p.y)
@@ -466,14 +469,14 @@ void main() {
     gl_PointSize = mix(gl_PointSize, digitSize, digitLight);
     v_rippleBoost *= 1.0 - digitLight;
   }
-    // 当实景流光建筑可见时，让建筑表面与喷泉粒子化作精致钻石星尘高光（绝不堆叠发白遮盖雕刻细节），星云/倒计时瞬间满亮度爆发！
+    // 当深绒暗核与金丝线雕可见时，建筑表面粒子呈现璀璨钻石微光（保留双龙/骏马/繁花/宫灯满亮度表现！）
     float dioramaMix = (1.0 - smoothstep(0.0, 0.35, morph)) * (1.0 - digitAmount);
     if ((kind == 1 || kind == 2 || kind == 3 || kind == 8) && animType == 0) {
-      col *= mix(1.0, 0.42, dioramaMix);
+      col *= mix(1.0, 0.56, dioramaMix);
     } else if (animType == 1 || animType == 10) {
-      col *= mix(1.0, 0.48, dioramaMix);
+      col *= mix(1.0, 0.52, dioramaMix);
     } else if (kind == 6) {
-      col *= mix(1.0, 0.28, dioramaMix);
+      col *= mix(1.0, 0.24, dioramaMix);
     }
 
   v_color = col;
@@ -546,6 +549,42 @@ void main() {
     glow = 0.26 * (1.0 - smoothstep(0.55, 1.0, sqrt(rr))) + 0.18 * exp(-rr * 3.0);
     pulse = 0.95 + 0.05 * sin(u_time * 1.3 + v_phase);
     gain = 0.44;
+  } else if (v_kind == 15) {
+    // 精致五瓣发光樱花/红梅精灵（克制通透、花瓣清晰分明，绝不叠爆成白棉团！）
+    float rot = v_phase * 2.3 + sin(u_time * 0.9 + v_phase) * 0.20;
+    vec2 q = mat2(cos(rot), -sin(rot), sin(rot), cos(rot)) * p;
+    float r = length(q);
+    float ang = atan(q.y, q.x);
+    float lobe = pow(0.5 + 0.5 * cos(5.0 * ang), 0.78);
+    float petalEdge = 0.44 + 0.44 * lobe;
+    float flowerMask = 1.0 - smoothstep(petalEdge - 0.12, petalEdge + 0.04, r);
+    // 每瓣内部微妙的深玫红心到柔粉瓣沿渐变 + 纤细金蕊
+    float petalDepth = 0.52 + 0.48 * smoothstep(0.16, 0.80, r);
+    float centerGold = exp(-rr * 36.0);
+    vec3 deepHeart = v_color * vec3(0.92, 0.36, 0.52);
+    vec3 petalCol = mix(deepHeart, v_color * 0.92, petalDepth) * flowerMask;
+    vec3 stamen = vec3(2.35, 1.62, 0.48) * centerGold * 0.65;
+    float twinkle = 0.88 + 0.12 * sin(u_time * 2.4 + v_phase * 5.0);
+    fragColor = vec4((petalCol + stamen) * twinkle * u_densityNormalizer * 0.34, 1.0);
+    return;
+  } else if (v_kind == 16) {
+    // 摄影级圆鼓暖红宫灯精灵（透光丝绸、暗金灯骨、炽亮烛芯、上下金盖与流苏！）
+    vec2 q = vec2(p.x, -p.y);
+    vec2 bodyUv = vec2(q.x / 0.56, (q.y - 0.06) / 0.52);
+    float bodyR = length(bodyUv);
+    float bodyMask = 1.0 - smoothstep(0.84, 1.04, bodyR);
+    float ribs = 0.80 + 0.20 * cos(q.x * 18.0);
+    float candle = exp(-dot(q - vec2(0.0, 0.02), q - vec2(0.0, 0.02)) * 8.5);
+    float caps = (exp(-pow((q.y - 0.58) * 18.0, 2.0)) + exp(-pow((q.y + 0.46) * 18.0, 2.0))) * step(abs(q.x), 0.28);
+    float tassel = exp(-abs(q.x) * 22.0) * smoothstep(-0.44, -0.52, q.y) * (1.0 - smoothstep(-0.88, -0.96, q.y));
+    float halo = exp(-dot(q - vec2(0.0, 0.04), q - vec2(0.0, 0.04)) * 3.4) * 0.45;
+    float flicker = 0.90 + 0.10 * sin(u_time * 5.8 + v_phase * 4.7);
+    vec3 silk = mix(vec3(1.52, 0.14, 0.05), vec3(2.35, 0.86, 0.16), clamp(candle * 1.15, 0.0, 1.0)) * ribs;
+    vec3 core = vec3(2.95, 2.25, 0.98) * exp(-dot(q - vec2(0.0, 0.02), q - vec2(0.0, 0.02)) * 26.0);
+    vec3 gold = vec3(2.25, 1.55, 0.42) * caps + vec3(1.95, 0.42, 0.12) * tassel;
+    vec3 finalC = (silk + core) * bodyMask + gold + vec3(1.65, 0.32, 0.08) * halo;
+    fragColor = vec4(finalC * flicker * 0.88, 1.0);
+    return;
   } else {
     glow = 0.95 * exp(-rr * 7.0) + 0.025 * exp(-rr * 2.0);
     pulse = 0.95 + 0.05 * sin(u_time * 1.3 + v_phase);

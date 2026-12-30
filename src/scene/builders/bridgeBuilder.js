@@ -419,37 +419,55 @@ export function buildBridgeScene(qualityScale) {
       });
     }
 
-    // 6 条伸展繁花枝桠与蓬松粉金樱桃花簇
+    // 7 团错落有致、彼此留白的樱桃花簇（枝干在花团间清晰透出，颗颗五瓣粉樱清晰绝不叠爆成白团！）
     const branchSpecs = [
-      { end: [baseX - side * 2.95, 5.25, baseZ - 0.65], rad: 1.55 },
-      { end: [baseX - side * 2.35, 6.15, baseZ + 0.35], rad: 1.48 },
-      { end: [baseX - side * 0.85, 6.35, baseZ - 0.35], rad: 1.52 },
-      { end: [baseX + side * 0.45, 5.45, baseZ + 0.15], rad: 1.38 },
-      { end: [baseX - side * 3.15, 3.95, baseZ - 0.85], rad: 1.25 },
-      { end: [baseX - side * 1.35, 4.85, baseZ + 0.95], rad: 1.35 },
+      { end: [baseX - side * 3.35, 4.05, baseZ - 0.85], rad: 1.05 },
+      { end: [baseX - side * 3.45, 5.25, baseZ - 0.68], rad: 1.18 },
+      { end: [baseX - side * 2.45, 6.25, baseZ + 0.35], rad: 1.15 },
+      { end: [baseX - side * 0.80, 6.50, baseZ - 0.32], rad: 1.18 },
+      { end: [baseX + side * 0.72, 5.35, baseZ + 0.18], rad: 1.08 },
+      { end: [baseX - side * 1.95, 4.75, baseZ + 0.95], rad: 0.98 },
+      { end: [baseX + side * 0.98, 3.85, baseZ - 0.35], rad: 0.95 },
     ];
 
+    const SAKURA_DEEP = [2.65, 0.56, 0.92];
+    const SAKURA_ROSE = [3.05, 0.92, 1.32];
+
     for (const br of branchSpecs) {
-      addSegment(trunkPts[2], br.end, n(280), {
+      addSegment(trunkPts[2], br.end, n(180), {
         rgb: GOLD,
         mix: 0.72,
-        jitter: 0.07,
-        gainMin: 0.62,
-        gainMax: 1.05,
+        jitter: 0.05,
+        gainMin: 0.52,
+        gainMax: 0.88,
       });
-      // 繁花花簇（粉金、绯樱、暖金星点，带轻柔微风摆动）
-      for (let i = 0; i < n(1850); i++) {
+      // 每簇 ~42 朵清晰分明的五瓣樱花 SDF 精灵（绝不叠成白棉团！）+ 轻盈飘浮粉金花尘
+      const spriteCount = 42;
+      for (let s = 0; s < spriteCount; s++) {
+        const theta = rng.between(0, TAU);
+        const phi = Math.acos(rng.between(-1, 1));
+        const r = br.rad * Math.pow(rng.rand(), 0.42);
+        const bx = br.end[0] + r * Math.sin(phi) * Math.cos(theta) * 1.12;
+        const by = br.end[1] + r * Math.cos(phi) * 0.68;
+        const bz = br.end[2] + r * Math.sin(phi) * Math.sin(theta) * 0.88;
+        add(bx, by, bz, 1, rng.between(0.68, 1.08), 0.08, rng.between(0.22, 0.36), 15, {
+          rgb: s % 3 === 0 ? SAKURA_DEEP : SAKURA_ROSE,
+          mix: 0.88,
+          anim: [8, 0.07, br.end[1] + 1.2, 0],
+        });
+      }
+      for (let i = 0; i < n(820); i++) {
         const theta = rng.between(0, TAU);
         const phi = Math.acos(rng.between(-1, 1));
         const r = br.rad * Math.pow(rng.rand(), 0.48);
-        const bx = br.end[0] + r * Math.sin(phi) * Math.cos(theta) * 1.15;
-        const by = br.end[1] + r * Math.cos(phi) * 0.72;
-        const bz = br.end[2] + r * Math.sin(phi) * Math.sin(theta) * 0.92;
+        const bx = br.end[0] + r * Math.sin(phi) * Math.cos(theta) * 1.16;
+        const by = br.end[1] + r * Math.cos(phi) * 0.70;
+        const bz = br.end[2] + r * Math.sin(phi) * Math.sin(theta) * 0.90;
         const pick = rng.rand();
-        const rgb = pick < 0.48 ? BLOSSOM_PINK : pick < 0.80 ? BLOSSOM_SOFT : GOLD_BRIGHT;
-        add(bx, by, bz, pick < 0.80 ? 1 : 4, rng.between(0.45, 1.08), 0.12, rng.between(0.052, 0.118), pick < 0.88 ? 1 : 10, {
+        const rgb = pick < 0.55 ? SAKURA_DEEP : pick < 0.88 ? SAKURA_ROSE : GOLD_BRIGHT;
+        add(bx, by, bz, pick < 0.88 ? 1 : 4, rng.between(0.32, 0.68), 0.08, rng.between(0.042, 0.082), pick < 0.94 ? 1 : 10, {
           rgb,
-          mix: 0.80,
+          mix: 0.86,
           anim: [8, 0.07, br.end[1] + 1.2, 0],
         });
       }
@@ -495,7 +513,7 @@ export function buildBridgeScene(qualityScale) {
         const pz = lz + rLocal * sinA + lat * cosA;
         const py = ly + layer.yLift + Math.max(0.02, cupY);
 
-        add(px, py, pz, isRim ? 0 : 1, isRim ? rng.between(1.05, 1.55) : rng.between(0.45, 0.92), 0.15, isRim ? rng.between(0.048, 0.090) : rng.between(0.044, 0.082), isRim ? 2 : 1, {
+        add(px, py, pz, isRim ? 0 : 1, isRim ? rng.between(0.70, 1.05) : rng.between(0.32, 0.65), 0.15, isRim ? rng.between(0.044, 0.082) : rng.between(0.040, 0.074), isRim ? 2 : 1, {
           rgb: isRim ? LOTUS_RIM : u > 0.62 ? BLOSSOM_SOFT : LOTUS_PETAL,
           mix: 0.82,
           anim: [7, 0.35, 0, 0],
@@ -503,18 +521,18 @@ export function buildBridgeScene(qualityScale) {
       }
     });
 
-    // 灿烂金莲花蕊与柔光核
-    const coreCount = Math.round(particleBudget * 0.19);
+    // 灿烂金莲花蕊（克制通透，每层粉金莲瓣纹路清晰可见，绝不糊成白团！）
+    const coreCount = Math.round(particleBudget * 0.14);
     for (let i = 0; i < coreCount; i++) {
       const a = rng.between(0, TAU);
-      const r = Math.pow(rng.rand(), 0.7) * 0.45 * scale;
-      const y = ly + 0.14 * scale + rng.between(0, 0.42 * scale);
-      add(lx + r * Math.cos(a), y, lz + r * Math.sin(a), 0, rng.between(1.05, 1.58), 0.15, rng.between(0.052, 0.105), 3, {
+      const r = Math.pow(rng.rand(), 0.7) * 0.42 * scale;
+      const y = ly + 0.14 * scale + rng.between(0, 0.36 * scale);
+      add(lx + r * Math.cos(a), y, lz + r * Math.sin(a), 0, rng.between(0.56, 0.88), 0.15, rng.between(0.044, 0.084), 3, {
         rgb: GOLD_BRIGHT,
         mix: 0.82,
       });
     }
-    add(lx, ly + 0.32 * scale, lz, 0, 0.88, 0.1, 0.95 * scale, 6, { rgb: GOLD_BRIGHT, mix: 0.76 });
+    add(lx, ly + 0.30 * scale, lz, 0, 0.40, 0.1, 0.72 * scale, 6, { rgb: GOLD_BRIGHT, mix: 0.76 });
 
     // 莲花周围同心水面金波涟漪
     for (let ring = 1; ring <= 3; ring++) {

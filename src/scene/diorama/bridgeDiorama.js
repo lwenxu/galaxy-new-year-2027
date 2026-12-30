@@ -1,30 +1,34 @@
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smooth, RNG } from '../builders/common.js';
-import { createGeometryBatch, buildFountainArcsGeometry } from './geometryUtils.js';
+import { createGeometryBatch, createFiligreeBatch, buildFountainArcsGeometry } from './geometryUtils.js';
 
 /**
- * 方案 A · 星桥花树 · 千灯莲影盛唐夜（电影级深金暗调 + 锐利鎏金流光版）
+ * 方案 A · 星桥花树 · 千灯莲影盛唐夜（工艺级夜色光雕版）
+ * - 拱桥与双座三层盛唐飞檐琼楼：釉面琉璃瓦着色器 + 暖光花窗殿宇 + 极细反宇飞檐金线雕
+ * - 繁花古树：苍劲弯曲的暗金铜色树干与多叉粗细枝桠（枝繁叶茂清晰透空）+ 精致五瓣樱花 SDF 精灵
+ * - 前景巨型半透粉金脉纹水晶莲花（通透不过曝）+ 20 只立体振翅光蝶 + 126 道发丝打铁花 + FBM 金波湖面
  */
 export function createBridgeDiorama(materials) {
   const group = new THREE.Group();
-  const solid = createGeometryBatch();
+  const core = createGeometryBatch();
+  const glass = createGeometryBatch();
+  const wire = createFiligreeBatch();
   const rng = new RNG(302701);
 
-  // 严格控制的电影级夜景 PBR 吸光基色（绝不过曝发白！）
-  const GOLD_ROOF = [0.62, 0.36, 0.10];
-  const GOLD_RIDGE = [1.78, 1.24, 0.36];
-  const GOLD_STONE = [0.62, 0.44, 0.22];
-  const WARM_WINDOW = [1.38, 0.76, 0.18];
-  const PILLAR_CRIMSON = [0.95, 0.14, 0.08];
-  const BARK_DARK = [0.36, 0.20, 0.08];
-  const BLOSSOM_ROSE = [1.15, 0.28, 0.48];
-  const BLOSSOM_SOFT = [1.45, 0.64, 0.78];
+  const GOLD_ROOF = [0.58, 0.34, 0.10];
+  const WARM_STONE = [0.34, 0.24, 0.13];
+  const WARM_HALL = [1.08, 0.58, 0.15];
+  const BARK_BRONZE = [0.34, 0.20, 0.08];
+  const GOLD_WIRE = [1.88, 1.32, 0.42];
+  const GOLD_SOFT = [1.08, 0.72, 0.22];
+  const LOTUS_RIM = [1.95, 1.12, 0.78];
+  const LOTUS_VEIN = [1.18, 0.42, 0.62];
 
   // =========================================================================
-  // 1. 千灯鎏金星河玉桥（深暖玉石拱桥 + 锐利鎏金拱券栏杆 + 26 盏饱和朱红宫灯）
+  // 1. 千灯鎏金星河玉桥（暖玉石拱体 + 极细千道雕花金丝拱券与栏杆线雕）
   // =========================================================================
   const HALF_SPAN = 6.45;
-  const HALF_W = 1.25;
+  const HALF_W = 1.22;
   const deckY = (x) => 0.78 + 3.72 * Math.pow(Math.cos(clamp(Math.abs(x) / HALF_SPAN, 0, 1) * Math.PI * 0.5), 1.38);
   const vaultY = (x) => {
     const u = clamp(Math.abs(x) / 4.95, 0, 1);
@@ -58,157 +62,152 @@ export function createBridgeDiorama(materials) {
       indices.push(a + 4, a + 5, b + 4, a + 5, b + 5, b + 4);
       indices.push(a + 6, a + 7, b + 6, a + 7, b + 7, b + 6);
     }
-    const bridgeGeom = new THREE.BufferGeometry();
-    bridgeGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    bridgeGeom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    bridgeGeom.setIndex(indices);
-    bridgeGeom.computeVertexNormals();
-    solid.push(bridgeGeom, GOLD_STONE, 2, 16, 0.88, 0.2);
-    bridgeGeom.dispose();
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    core.push(g, WARM_STONE, 2, 18, 0.86, 0.2);
+    g.dispose();
   }
 
-  solid.addBox(2.2, 1.02, 3.05, [5.35, 0.50, 0], GOLD_STONE, 2, 8, 0.84);
-  solid.addBox(2.2, 1.02, 3.05, [-5.35, 0.50, 0], GOLD_STONE, 2, 8, 0.84);
+  // 桥墩暖玉石基
+  core.addBox(2.05, 0.96, 2.90, [5.35, 0.48, 0], WARM_STONE, 2, 8, 0.80);
+  core.addBox(2.05, 0.96, 2.90, [-5.35, 0.48, 0], WARM_STONE, 2, 8, 0.80);
 
+  // 桥面横向石阶细金线 + 双侧精雕栏杆、拱券双线、25 根望柱、高挑灯架与连贯灯链！
+  for (let s = 0; s <= 32; s++) {
+    const x = lerp(-HALF_SPAN + 0.15, HALF_SPAN - 0.15, s / 32);
+    const y = deckY(x) + 0.02;
+    wire.addLine([x, y, -HALF_W], [x, y, HALF_W], GOLD_SOFT, s * 0.15);
+  }
   for (const sideZ of [-HALF_W, HALF_W]) {
-    const railTopPts = [];
-    const railMidPts = [];
-    const archRimPts = [];
-    const chainPts = [];
-    for (let i = 0; i <= 28; i++) {
-      const x = lerp(-HALF_SPAN, HALF_SPAN, i / 28);
-      const y = deckY(x);
-      railTopPts.push([x, y + 0.60, sideZ]);
-      railMidPts.push([x, y + 0.28, sideZ]);
-      archRimPts.push([x, Math.min(y - 0.34, vaultY(x)) - 0.02, sideZ]);
-      chainPts.push([x, y + 1.50, sideZ]);
+    const deckLine = [];
+    const midRail = [];
+    const topRail = [];
+    const vaultLine = [];
+    const vaultInner = [];
+    const chainLine = [];
+    for (let i = 0; i <= 40; i++) {
+      const x = lerp(-HALF_SPAN, HALF_SPAN, i / 40);
+      const yt = deckY(x);
+      const yb = Math.min(yt - 0.34, vaultY(x));
+      deckLine.push([x, yt + 0.02, sideZ]);
+      midRail.push([x, yt + 0.30, sideZ]);
+      topRail.push([x, yt + 0.62, sideZ]);
+      vaultLine.push([x, yb - 0.01, sideZ]);
+      vaultInner.push([x, yb + 0.14, sideZ]);
+      chainLine.push([x, yt + 1.48, sideZ]);
     }
-    solid.addCurveTube(railTopPts, 0.048, 42, 6, GOLD_RIDGE, 4, 8, 1.08);
-    solid.addCurveTube(railMidPts, 0.032, 42, 5, GOLD_STONE, 4, 8, 0.90);
-    solid.addCurveTube(archRimPts, 0.062, 42, 6, GOLD_RIDGE, 4, 8, 1.25);
-    solid.addCurveTube(chainPts, 0.022, 42, 5, GOLD_RIDGE, 4, 6, 1.05);
+    wire.addPolyline(deckLine, GOLD_WIRE, false, 0.1);
+    wire.addPolyline(midRail, GOLD_SOFT, false, 0.2);
+    wire.addPolyline(topRail, GOLD_WIRE, false, 0.3);
+    wire.addPolyline(vaultLine, GOLD_WIRE, false, 0.4);
+    wire.addPolyline(vaultInner, GOLD_SOFT, false, 0.5);
+    wire.addPolyline(chainLine, GOLD_WIRE, false, 0.6);
 
     for (let p = 0; p < 25; p++) {
       const x = lerp(-HALF_SPAN + 0.2, HALF_SPAN - 0.2, p / 24);
       const y = deckY(x);
-      solid.addCylinder(0.048, 0.056, 0.72, 6, [x, y + 0.36, sideZ], GOLD_STONE, 2, 4, 0.95);
-      solid.addSphere(0.068, 8, 6, [x, y + 0.74, sideZ], GOLD_RIDGE, 4, 4, 1.18);
+      wire.addLine([x, y, sideZ], [x, y + 0.74, sideZ], GOLD_WIRE, p * 0.2);
+      if (p < 24) {
+        const xm = lerp(-HALF_SPAN + 0.2, HALF_SPAN - 0.2, (p + 0.5) / 24);
+        const ym = deckY(xm);
+        wire.addLine([xm, ym + 0.04, sideZ], [xm, ym + 0.60, sideZ], GOLD_SOFT, p * 0.2);
+        wire.addLine([x, y + 0.30, sideZ], [xm, ym + 0.60, sideZ], GOLD_SOFT, p * 0.2);
+        const xn = lerp(-HALF_SPAN + 0.2, HALF_SPAN - 0.2, (p + 1) / 24);
+        wire.addLine([xm, ym + 0.60, sideZ], [xn, deckY(xn) + 0.30, sideZ], GOLD_SOFT, p * 0.2);
+      }
     }
-
     for (let k = 0; k < 13; k++) {
       const x = lerp(-5.95, 5.95, (k + 0.5) / 13);
       const y = deckY(x);
-      const poleTop = y + 1.50;
-      solid.addCylinder(0.024, 0.030, 0.92, 6, [x, y + 1.04, sideZ], GOLD_RIDGE, 4, 4, 0.96);
-      solid.addSolidLantern(x, poleTop - 0.36, sideZ * 1.06, 0.48, k * 0.65 + sideZ);
+      wire.addLine([x, y + 0.60, sideZ], [x, y + 1.48, sideZ], GOLD_WIRE, k * 0.3);
     }
   }
 
   // =========================================================================
-  // 2. 左右对称双座 · 三层盛唐飞檐琼楼（古铜金瓦 + 深棕花窗暖烛 + 朱柱金檐）
+  // 2. 左右对称双座 · 三层盛唐飞檐琼楼（琉璃瓦面 + 暖光花窗 + 飞檐反宇金线）
   // =========================================================================
   const buildTangPavilion = (cx, cz, seedShift) => {
-    solid.addCylinder(3.05, 3.24, 0.48, 8, [cx, 0.24, cz], GOLD_STONE, 2, 12, 0.80);
-    solid.addCylinder(2.68, 2.84, 0.58, 8, [cx, 0.77, cz], GOLD_STONE, 2, 12, 0.86);
-    solid.addTorus(2.74, 0.048, 6, 32, [cx, 1.32, cz], GOLD_RIDGE, 4, 8, 1.05);
+    core.addCylinder(2.85, 3.02, 0.44, 8, [cx, 0.22, cz], WARM_STONE, 2, 12, 0.82);
+    core.addCylinder(2.52, 2.66, 0.56, 8, [cx, 0.72, cz], WARM_STONE, 2, 12, 0.86);
+    wire.addCircle(cx, 0.46, cz, 2.92, 8, GOLD_SOFT, seedShift, Math.PI / 8);
+    wire.addCircle(cx, 1.02, cz, 2.58, 8, GOLD_WIRE, seedShift, Math.PI / 8);
+    wire.addCircle(cx, 1.38, cz, 2.62, 8, GOLD_WIRE, seedShift, Math.PI / 8);
 
     const tiers = [
-      { y0: 1.14, wallH: 1.78, wallR: 2.15, eaveR: 3.38, roofH: 1.28, lift: 0.64, lScale: 0.34 },
-      { y0: 3.74, wallH: 1.56, wallR: 1.65, eaveR: 2.78, roofH: 1.16, lift: 0.58, lScale: 0.30 },
-      { y0: 6.06, wallH: 1.30, wallR: 1.18, eaveR: 2.24, roofH: 1.52, lift: 0.55, lScale: 0.27 },
+      { y0: 1.02, wallH: 1.82, wallR: 2.08, eaveR: 3.32, roofH: 1.30, lift: 0.64 },
+      { y0: 3.68, wallH: 1.58, wallR: 1.62, eaveR: 2.74, roofH: 1.18, lift: 0.58 },
+      { y0: 6.02, wallH: 1.30, wallR: 1.16, eaveR: 2.22, roofH: 1.52, lift: 0.55 },
     ];
 
     tiers.forEach((tier, ti) => {
       const roofBaseY = tier.y0 + tier.wallH;
-      solid.addCylinder(tier.wallR, tier.wallR, tier.wallH, 8, [cx, tier.y0 + tier.wallH * 0.5, cz], WARM_WINDOW, 0, 16, 0.96, false, seedShift + ti);
+      core.addCylinder(tier.wallR, tier.wallR, tier.wallH, 8, [cx, tier.y0 + tier.wallH * 0.5, cz], WARM_HALL, 0, 16, 0.92, false, seedShift + ti);
+      wire.addCircle(cx, tier.y0 + 0.42, cz, tier.wallR + 0.28, 16, GOLD_WIRE, seedShift + ti);
+      wire.addCircle(cx, roofBaseY, cz, tier.wallR + 0.14, 16, GOLD_WIRE, seedShift + ti);
       for (let s = 0; s < 8; s++) {
         const a = (s / 8) * TAU + Math.PI / 8;
-        const px = cx + (tier.wallR + 0.06) * Math.cos(a);
-        const pz = cz + (tier.wallR + 0.06) * Math.sin(a);
-        solid.addCylinder(0.072, 0.082, tier.wallH, 6, [px, tier.y0 + tier.wallH * 0.5, pz], PILLAR_CRIMSON, 4, 4, 0.95);
+        const px = cx + (tier.wallR + 0.08) * Math.cos(a);
+        const pz = cz + (tier.wallR + 0.08) * Math.sin(a);
+        wire.addLine([px, tier.y0, pz], [px, roofBaseY, pz], GOLD_WIRE, seedShift + s);
       }
-      solid.addTorus(tier.wallR + 0.28, 0.045, 6, 24, [cx, tier.y0 + 0.42, cz], GOLD_RIDGE, 4, 6, 1.05);
 
-      const topR = ti === 2 ? 0.14 : tier.wallR * 0.78;
-      solid.addFlyingEaveRoof(cx, roofBaseY, cz, topR, tier.eaveR, tier.roofH, tier.lift, 8, GOLD_ROOF, GOLD_RIDGE, seedShift + ti);
-
-      for (let s = 0; s < 8; s++) {
-        const a = (s / 8) * TAU + Math.PI / 8;
-        const tipR = tier.eaveR * 1.11;
-        const tipY = roofBaseY + tier.lift * 0.76 - 0.24;
-        solid.addSolidLantern(cx + tipR * Math.cos(a), tipY, cz + tipR * Math.sin(a), tier.lScale, s * 0.8 + seedShift);
-      }
+      const topR = ti === 2 ? 0.12 : tier.wallR * 0.78;
+      core.addFlyingEaveCore(cx, roofBaseY, cz, topR, tier.eaveR, tier.roofH, tier.lift, 8, GOLD_ROOF, seedShift + ti);
+      wire.addFlyingEaveFiligree(cx, roofBaseY, cz, topR, tier.eaveR, tier.roofH, tier.lift, 8, GOLD_WIRE, [0.82, 0.54, 0.16], seedShift + ti);
     });
 
-    solid.addSphere(0.30, 12, 10, [cx, 9.02, cz], GOLD_RIDGE, 4, 6, 1.25, 1.2);
-    solid.addCylinder(0.025, 0.16, 0.88, 10, [cx, 9.58, cz], GOLD_RIDGE, 4, 6, 1.32);
+    wire.addLine([cx, 8.75, cz], [cx, 10.02, cz], GOLD_WIRE, seedShift);
+    wire.addCircle(cx, 8.95, cz, 0.26, 12, GOLD_WIRE, seedShift);
+    wire.addCircle(cx, 9.25, cz, 0.16, 12, GOLD_WIRE, seedShift);
+    wire.addCircle(cx, 9.52, cz, 0.09, 10, GOLD_WIRE, seedShift);
   };
 
   buildTangPavilion(8.35, 1.30, 1.0);
   buildTangPavilion(-8.35, 1.30, 4.0);
 
   // =========================================================================
-  // 3. 左右外侧 · 虬曲苍劲繁花古树（深铜弯枝 + 精致细碎五瓣粉樱小花簇，告别棉花糖大球！）
+  // 3. 左右外侧苍劲鎏金繁花古树：弯曲盘结的粗细树干与多叉主枝（清晰穿插于错落粉樱云间！）
   // =========================================================================
-  const buildBlossomTree = (side) => {
-    const bx = side * 12.6;
+  const buildTreeBranches = (side) => {
+    const bx = side * 12.95;
     const bz = -0.65;
-    // 苍劲虬曲树干与多叉主枝
-    solid.addCurveTube(
-      [
-        [bx + side * 0.4, 0.12, bz + 0.25],
-        [bx - side * 0.15, 1.50, bz + 0.10],
-        [bx - side * 0.82, 3.05, bz - 0.12],
-        [bx - side * 1.55, 4.40, bz - 0.28],
-      ],
-      (t) => lerp(0.36, 0.11, t),
-      16,
-      7,
-      BARK_DARK,
-      4,
-      6,
-      0.92
-    );
-
-    const boughs = [
-      [[bx - side * 0.8, 3.0, bz - 0.1], [bx - side * 2.1, 4.1, bz - 0.55], [bx - side * 3.4, 5.1, bz - 0.85]],
-      [[bx - side * 1.1, 3.5, bz - 0.1], [bx - side * 1.85, 5.1, bz + 0.25], [bx - side * 2.4, 6.4, bz + 0.45]],
-      [[bx - side * 0.7, 3.2, bz], [bx - side * 0.85, 5.1, bz - 0.25], [bx - side * 0.95, 6.7, bz - 0.35]],
-      [[bx - side * 0.5, 2.8, bz + 0.1], [bx + side * 0.25, 4.3, bz + 0.25], [bx + side * 0.85, 5.6, bz + 0.15]],
-      [[bx - side * 1.2, 3.3, bz - 0.2], [bx - side * 2.6, 3.6, bz - 0.75], [bx - side * 3.6, 4.0, bz - 1.05]],
-      [[bx - side * 1.4, 4.2, bz - 0.2], [bx - side * 2.4, 5.6, bz - 0.45], [bx - side * 3.2, 6.2, bz - 0.55]],
+    // 盘根错节的弯曲古树主干（matType = 6，暗铜树皮 + 柔和鎏金树边）
+    const trunk = [
+      [bx + side * 0.55, 0.08, bz + 0.24],
+      [bx + side * 0.05, 1.25, bz + 0.12],
+      [bx - side * 0.65, 2.45, bz - 0.05],
+      [bx - side * 1.10, 3.60, bz - 0.18],
+      [bx - side * 1.65, 4.55, bz - 0.28],
     ];
+    core.addCurveTube(trunk, (t) => lerp(0.32, 0.10, t), 16, 8, BARK_BRONZE, 6, 8, 0.88, side);
+    wire.addPolyline(trunk, GOLD_SOFT, false, side);
 
-    for (const pts of boughs) {
-      solid.addCurveTube(pts, (t) => lerp(0.13, 0.032, t), 12, 5, BARK_DARK, 4, 4, 0.90);
-      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
-      // 沿枝梢点缀 26 簇小巧精致的立体粉金小花朵（半径仅 0.12~0.20，通透如水墨繁花！）
-      for (let f = 0; f < 26; f++) {
-        const t = 0.28 + 0.72 * rng.rand();
-        const cp = curve.getPointAt(t);
-        const fx = cp.x + rng.normal(0, 0.42);
-        const fy = cp.y + rng.normal(0, 0.32);
-        const fz = cp.z + rng.normal(0, 0.34);
-        const fScale = rng.between(0.10, 0.18);
-        const col = rng.rand() < 0.55 ? BLOSSOM_ROSE : BLOSSOM_SOFT;
-        for (let pet = 0; pet < 5; pet++) {
-          const pa = (pet / 5) * TAU + f;
-          solid.addSphere(fScale * 0.62, 5, 4, [fx + fScale * 0.85 * Math.cos(pa), fy + fScale * 0.85 * Math.sin(pa), fz], col, 5, 4, 0.85, 0.82, f);
-        }
-        solid.addSphere(fScale * 0.35, 5, 4, [fx, fy, fz - 0.03], GOLD_RIDGE, 4, 4, 1.15);
-      }
+    // 7 条舒展弯曲的二级主枝（真实圆润渐细枝干 + 细梢金线，让花簇间有呼吸感与枝干穿插！）
+    const boughs = [
+      { pts: [[bx - side * 0.85, 2.95, bz - 0.10], [bx - side * 2.05, 3.65, bz - 0.48], [bx - side * 3.35, 4.05, bz - 0.85]], r0: 0.14, r1: 0.032 },
+      { pts: [[bx - side * 1.15, 3.65, bz - 0.18], [bx - side * 2.35, 4.65, bz - 0.42], [bx - side * 3.45, 5.25, bz - 0.68]], r0: 0.13, r1: 0.028 },
+      { pts: [[bx - side * 1.35, 4.15, bz - 0.20], [bx - side * 2.05, 5.35, bz + 0.15], [bx - side * 2.45, 6.25, bz + 0.35]], r0: 0.11, r1: 0.025 },
+      { pts: [[bx - side * 0.90, 3.40, bz - 0.08], [bx - side * 0.85, 5.05, bz - 0.22], [bx - side * 0.80, 6.50, bz - 0.32]], r0: 0.12, r1: 0.026 },
+      { pts: [[bx - side * 0.55, 2.85, bz + 0.06], [bx + side * 0.15, 4.15, bz + 0.20], [bx + side * 0.72, 5.35, bz + 0.18]], r0: 0.12, r1: 0.026 },
+      { pts: [[bx - side * 0.75, 2.75, bz + 0.15], [bx - side * 1.45, 3.85, bz + 0.65], [bx - side * 1.95, 4.75, bz + 0.95]], r0: 0.10, r1: 0.024 },
+      { pts: [[bx - side * 0.35, 2.15, bz + 0.10], [bx + side * 0.42, 3.05, bz - 0.15], [bx + side * 0.98, 3.85, bz - 0.35]], r0: 0.10, r1: 0.022 },
+    ];
+    for (const b of boughs) {
+      core.addCurveTube(b.pts, (t) => lerp(b.r0, b.r1, t), 10, 6, BARK_BRONZE, 6, 6, 0.82, side + b.r0);
+      wire.addPolyline(b.pts, GOLD_SOFT, false, side + b.pts[2][1]);
     }
-
-    solid.addSolidLantern(bx - side * 2.65, 3.45, bz - 0.75, 0.54, side * 1.2);
-    solid.addSolidLantern(bx - side * 0.55, 3.05, bz - 0.45, 0.48, side * 2.7);
   };
-  buildBlossomTree(1);
-  buildBlossomTree(-1);
+  buildTreeBranches(1);
+  buildTreeBranches(-1);
 
   // =========================================================================
-  // 4. 前景巨型琉璃粉金莲花 + 10 盏河灯（仅单层精细雕瓣，绝不叠加发白！）
+  // 4. 前景巨型半透水晶粉金莲花 + 10 盏河灯（轻盈通透玫瑰石英瓣，花蕊克制绝不过曝！）
   // =========================================================================
-  solid.addSolidLotus(1.55, 0.08, -5.45, 1.32, 0.5);
+  glass.addCrystalLotusPetals(1.55, 0.08, -5.45, 1.32, 0.5);
+  wire.addLotusFiligree(1.55, 0.08, -5.45, 1.32, LOTUS_RIM, LOTUS_VEIN, 0.5);
 
   const miniLotuses = [
     [-4.85, -6.35, 0.46],
@@ -223,15 +222,24 @@ export function createBridgeDiorama(materials) {
     [-1.45, 4.15, 0.32],
   ];
   miniLotuses.forEach(([mx, mz, ms], idx) => {
-    solid.addSolidLotus(mx, 0.05, mz, ms, idx * 0.7);
+    glass.addCrystalLotusPetals(mx, 0.05, mz, ms, idx * 0.7);
+    wire.addLotusFiligree(mx, 0.05, mz, ms, LOTUS_RIM, LOTUS_VEIN, idx * 0.7);
   });
 
-  const solidMesh = new THREE.Mesh(solid.build(), materials.solidArch);
-  solidMesh.renderOrder = 1;
-  group.add(solidMesh);
+  const coreMesh = new THREE.Mesh(core.build(), materials.solidArch);
+  coreMesh.renderOrder = 1;
+  group.add(coreMesh);
+
+  const wireLines = new THREE.LineSegments(wire.build(), materials.filigreeLine);
+  wireLines.renderOrder = 2;
+  group.add(wireLines);
+
+  const glassMesh = new THREE.Mesh(glass.build(), materials.glowGlass);
+  glassMesh.renderOrder = 2;
+  group.add(glassMesh);
 
   // =========================================================================
-  // 5. 20 只实时沿 S 形星河轨迹振翅上升的 3D 立体发光金蝶！
+  // 5. 20 只实时沿 S 形星河轨迹振翅上升的通透光蝶（透明琉璃翼 + 金丝脉纹）
   // =========================================================================
   const butterflyCurve = (s) => {
     const x = 1.55 * (1 - smooth(s / 0.52)) + Math.sin(s * 9.4) * (0.65 + 0.95 * Math.sin(s * Math.PI)) - 0.25 * s;
@@ -251,7 +259,7 @@ export function createBridgeDiorama(materials) {
     const g = new THREE.ShapeGeometry(shape, 8);
     g.rotateX(-Math.PI * 0.5);
     const batch = createGeometryBatch();
-    batch.push(g, [1.85, 1.32, 0.48], 3, 4, 1.15, side);
+    batch.push(g, [2.15, 1.52, 0.58], 3, 4, 0.92, side);
     g.dispose();
     return batch.build();
   };
@@ -283,12 +291,12 @@ export function createBridgeDiorama(materials) {
   group.add(bfGroup);
 
   // =========================================================================
-  // 6. 桥墩两侧纤细如丝的非遗打铁花金雨（width=0.028，根根金丝弧线分明！）
+  // 6. 桥墩两侧极细丝滑非遗打铁花金雨（126 道舒展发丝金弧！）
   // =========================================================================
   const fountainGeom = buildFountainArcsGeometry(
     [
-      { origin: [4.75, 0.42, -2.35], arcs: 96, spreadR: 4.85, minH: 3.1, maxH: 5.8, width: 0.028 },
-      { origin: [-4.75, 0.42, -2.35], arcs: 96, spreadR: 4.85, minH: 3.1, maxH: 5.8, width: 0.028 },
+      { origin: [4.75, 0.42, -2.35], arcs: 126, spreadR: 5.35, minH: 3.3, maxH: 6.2, width: 0.022 },
+      { origin: [-4.75, 0.42, -2.35], arcs: 126, spreadR: 5.35, minH: 3.3, maxH: 6.2, width: 0.022 },
     ],
     882027
   );
@@ -296,7 +304,7 @@ export function createBridgeDiorama(materials) {
   fountainMesh.renderOrder = 2;
   group.add(fountainMesh);
 
-  // 7. 深墨夜色河面实时波光倒影
+  // 7. 摄影级 FBM 细碎金鳞波光水面
   const waterGeom = new THREE.PlaneGeometry(46, 42, 1, 1);
   waterGeom.rotateX(-Math.PI / 2);
   const waterMesh = new THREE.Mesh(waterGeom, materials.ground);
@@ -324,7 +332,9 @@ export function createBridgeDiorama(materials) {
       }
     },
     dispose() {
-      solidMesh.geometry.dispose();
+      coreMesh.geometry.dispose();
+      wireLines.geometry.dispose();
+      glassMesh.geometry.dispose();
       leftWingGeom.dispose();
       rightWingGeom.dispose();
       fountainGeom.dispose();

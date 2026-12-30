@@ -321,68 +321,70 @@ export function buildTempleScene(qualityScale) {
   }
 
   // =========================================================================
-  // 4. 双条流光盘旋金龙 + 祥云彩带（左右分翼昂首盘踞殿顶两侧，不遮挡天坛正脸！）
+  // 4. 双条横向大 S 盘旋华夏神龙 + 祥云彩带（与 templeDiorama 曲线 100% 同步！）
   // =========================================================================
   for (let d = 0; d < 2; d++) {
-    const side = d === 0 ? 1 : -1; // 左翼(+X) 与 右翼(-X) 优雅对称盘旋
+    const side = d === 0 ? 1 : -1;
+    const dragonSpine = (s) => [
+      side * (lerp(6.95, 4.10, s) + 1.15 * Math.sin(s * Math.PI * 2.55) - Math.pow(s, 3.0) * 0.65),
+      lerp(3.85, 7.85, Math.pow(s, 0.90)) + 0.72 * Math.sin(s * Math.PI * 2.25),
+      lerp(-0.85, 0.65, s) + 0.95 * Math.cos(s * Math.PI * 2.2),
+    ];
+
     const dragonPts = n(13200);
     for (let i = 0; i < dragonPts; i++) {
-      const s = rng.rand(); // 0=下侧龙尾, 1=高处昂首龙头（面向宝顶）
-      // 沿左右外翼大 S 曲线盘旋升腾，绝不横切遮挡正面祈年殿主体
-      const baseA = side > 0 ? lerp(-0.18, 0.65, s) : lerp(Math.PI + 0.18, Math.PI - 0.65, s);
-      const spineR = lerp(6.65, 4.15, s) + 0.58 * Math.sin(s * Math.PI * 3.0);
-      const spineY = lerp(4.05, 8.35, s) + 0.56 * Math.sin(s * Math.PI * 2.4);
+      const s = rng.rand();
+      const [sx, sy, sz] = dragonSpine(s);
       const bodyRad = s > 0.88
-        ? lerp(0.30, 0.42, (s - 0.88) / 0.12) * (1 - Math.pow((s - 0.94) / 0.08, 2) * 0.35)
-        : 0.09 + 0.22 * Math.sin(Math.pow(s, 0.65) * Math.PI * 0.92);
+        ? lerp(0.28, 0.42, (s - 0.88) / 0.12) * (1 - Math.pow((s - 0.94) / 0.08, 2) * 0.32)
+        : 0.08 + 0.21 * Math.sin(Math.pow(s, 0.65) * Math.PI * 0.92);
 
       const phi = rng.between(0, TAU);
       const isCrest = Math.sin(phi) > 0.70;
       const isBelly = Math.sin(phi) < -0.45;
-      const offsetR = bodyRad * Math.cos(phi);
+      const offsetX = bodyRad * Math.cos(phi);
       const offsetY = bodyRad * Math.sin(phi) * (isCrest ? 1.52 : 1.0);
-
-      const x = (spineR + offsetR) * Math.cos(baseA);
-      const z = (spineR + offsetR) * Math.sin(baseA) * 0.75 + 0.45;
-      const y = spineY + offsetY;
+      const offsetZ = rng.normal(0, bodyRad * 0.55);
 
       const rgb = s > 0.90 ? GOLD_BRIGHT : isCrest ? GOLD_BRIGHT : isBelly ? CRIMSON : GOLD;
-      add(x, y, z, isBelly ? 1 : 0, s > 0.88 || isCrest ? rng.between(1.18, 1.68) : rng.between(0.72, 1.24), 0.15, s > 0.90 ? 0.084 : rng.between(0.048, 0.088), isCrest || s > 0.90 ? 2 : 1, {
+      add(sx + offsetX, sy + offsetY, sz + offsetZ, isBelly ? 1 : 0, s > 0.88 || isCrest ? rng.between(1.12, 1.58) : rng.between(0.68, 1.18), 0.15, s > 0.90 ? 0.080 : rng.between(0.046, 0.084), isCrest || s > 0.90 ? 2 : 1, {
         rgb,
         mix: 0.84,
         speed: 0.035,
-        anim: [6, s * TAU, 0.22, 0],
+        anim: [6, s * TAU, 0.20, 0],
       });
     }
 
-    // 龙头双角
-    const headA = side > 0 ? 0.65 : Math.PI - 0.65;
-    const hx = 4.15 * Math.cos(headA);
-    const hz = 4.15 * Math.sin(headA) * 0.75 + 0.45;
-    const hy = 8.35;
+    // 龙头吻部与双角（指向殿心）
+    const [hx, hy, hz] = dragonSpine(1.0);
     for (const hSide of [-1, 1]) {
-      addSegment([hx, hy + 0.18, hz], [hx + side * 0.42 + hSide * 0.12, hy + 0.82, hz + hSide * 0.18], n(75), {
+      addSegment([hx, hy + 0.15, hz], [hx + side * 0.68, hy + 0.78, hz + hSide * 0.30], n(75), {
         rgb: GOLD_BRIGHT,
         mix: 0.88,
         speed: 0.035,
-        anim: [6, TAU, 0.22, 0],
+        anim: [6, TAU, 0.20, 0],
       });
     }
+    addSegment([hx, hy + 0.04, hz], [hx - side * 0.74, hy + 0.06, hz - 0.14], n(95), {
+      rgb: GOLD_BRIGHT,
+      mix: 0.88,
+      speed: 0.035,
+      anim: [6, TAU, 0.20, 0],
+      jitter: 0.08,
+    });
 
     // 伴随龙身的 5 朵鎏金红祥云涡旋
     for (let c = 0; c < 5; c++) {
       const cs = 0.14 + c * 0.18;
-      const ca = side > 0 ? lerp(-0.18, 0.65, cs) : lerp(Math.PI + 0.18, Math.PI - 0.65, cs);
-      const cr = lerp(6.75, 4.35, cs) + 0.55;
-      const cy = lerp(3.9, 7.9, cs) - 0.35;
-      for (let i = 0; i < n(820); i++) {
+      const [bx, by, bz] = dragonSpine(cs);
+      for (let i = 0; i < n(780); i++) {
         const u = rng.rand();
         const swirlA = u * TAU * 1.85;
         const sr = u * 0.74;
-        const cx = cr * Math.cos(ca) + side * (sr * Math.cos(swirlA));
-        const cz = cr * Math.sin(ca) * 0.75 + 0.45 + sr * Math.sin(swirlA) * 0.35;
-        const py = cy + sr * Math.sin(swirlA) * 0.60;
-        add(cx, py, cz, c % 2 === 0 ? 0 : 1, rng.between(0.68, 1.24) * (1 - u * 0.35), 0.16, rng.between(0.048, 0.092), 1, {
+        const cx = bx + side * (0.42 + sr * Math.cos(swirlA));
+        const cz = bz + 0.12 + sr * Math.sin(swirlA) * 0.35;
+        const py = by - 0.24 + sr * Math.sin(swirlA) * 0.58;
+        add(cx, py, cz, c % 2 === 0 ? 0 : 1, rng.between(0.65, 1.18) * (1 - u * 0.35), 0.16, rng.between(0.046, 0.088), 1, {
           rgb: c % 2 === 0 ? GOLD_BRIGHT : CRIMSON,
           mix: 0.78,
           speed: 0.035,
@@ -393,12 +395,12 @@ export function buildTempleScene(qualityScale) {
   }
 
   // =========================================================================
-  // 5. 殿顶双瑞鹤振翅翱翔（GPU 拍翼绕顶盘旋，animType = 6，8,000 基础粒子）
+  // 5. 殿顶双瑞鹤振翅翱翔（与 templeDiorama 轨道 100% 同步！）
   // =========================================================================
   for (let cr = 0; cr < 2; cr++) {
-    const angle = cr === 0 ? -Math.PI * 0.30 : -Math.PI * 0.70;
-    const orbitR = 2.65 + cr * 0.45;
-    const cy = 8.75 + cr * 0.32;
+    const angle = cr === 0 ? -Math.PI * 0.26 : -Math.PI * 0.74;
+    const orbitR = 2.95 + cr * 0.45;
+    const cy = 8.85 + cr * 0.30;
     const cx = orbitR * Math.cos(angle);
     const cz = orbitR * Math.sin(angle);
     const tx = -Math.sin(angle);
@@ -488,20 +490,27 @@ export function buildTempleScene(qualityScale) {
           gainMax: 1.05,
           anim: [8, 0.06, 6.2, 0],
         });
-        // 沿梅枝点缀盛开红梅五瓣花朵
-        const blossomCount = 12;
+        // 沿梅枝疏密有致点缀盛开红梅五瓣花朵（颗颗清晰分明，绝不叠成白棉花团！）
+        const PLUM_CRIMSON = [2.85, 0.36, 0.64];
+        const PLUM_ROSE = [2.95, 0.74, 1.02];
+        const blossomCount = 13;
         for (let b = 0; b < blossomCount; b++) {
-          const t = (b + rng.between(0.15, 0.85)) / blossomCount;
-          const bx = lerp(bough[s][0], bough[s + 1][0], t) + rng.normal(0, 0.24);
-          const by = lerp(bough[s][1], bough[s + 1][1], t) + rng.normal(0, 0.22);
-          const bz = lerp(bough[s][2], bough[s + 1][2], t) + rng.normal(0, 0.18);
-          for (let p = 0; p < n(125); p++) {
+          const t = (b + rng.between(0.12, 0.88)) / blossomCount;
+          const bx = lerp(bough[s][0], bough[s + 1][0], t) + rng.normal(0, 0.42);
+          const by = lerp(bough[s][1], bough[s + 1][1], t) + rng.normal(0, 0.34);
+          const bz = lerp(bough[s][2], bough[s + 1][2], t) + rng.normal(0, 0.22);
+          add(bx, by, bz, 1, rng.between(0.76, 1.12), 0.08, rng.between(0.24, 0.38), 15, {
+            rgb: b % 2 === 0 ? PLUM_CRIMSON : PLUM_ROSE,
+            mix: 0.88,
+            anim: [8, 0.08, 6.2, 0],
+          });
+          // 伴随的细碎绯红星尘花瓣（克制通透，不糊成白团）
+          for (let p = 0; p < n(20); p++) {
             const pa = rng.between(0, TAU);
-            const petalR = 0.22 * (0.55 + 0.45 * Math.abs(Math.cos(2.5 * pa))) * Math.sqrt(rng.rand());
-            const isCore = petalR < 0.055;
-            add(bx + petalR * Math.cos(pa), by + petalR * Math.sin(pa), bz + rng.normal(0, 0.04), isCore ? 0 : 1, isCore ? 1.45 : rng.between(0.68, 1.24), 0.12, isCore ? 0.072 : rng.between(0.050, 0.095), isCore ? 3 : 1, {
-              rgb: isCore ? GOLD_BRIGHT : rng.rand() < 0.58 ? PLUM_PINK : PLUM_LIGHT,
-              mix: 0.84,
+            const pr = rng.between(0.08, 0.34);
+            add(bx + pr * Math.cos(pa), by + pr * Math.sin(pa), bz + rng.normal(0, 0.06), 1, rng.between(0.38, 0.78), 0.08, rng.between(0.042, 0.078), 1, {
+              rgb: p % 4 === 0 ? GOLD_BRIGHT : PLUM_CRIMSON,
+              mix: 0.86,
               anim: [8, 0.08, 6.2, 0],
             });
           }

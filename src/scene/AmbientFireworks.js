@@ -7,13 +7,13 @@ import * as THREE from 'three';
  */
 
 const SHELL_COUNT = 8;
-const RAYS_PER_SHELL = 132;
-const TRAIL_STEPS = 7;
+const RAYS_PER_SHELL = 168;
+const TRAIL_STEPS = 9;
 const PARTICLES_PER_SHELL = RAYS_PER_SHELL * TRAIL_STEPS;
 const TOTAL_PARTICLES = SHELL_COUNT * PARTICLES_PER_SHELL;
 
-const LAUNCH_TIME = 0.58;
-const BURST_LIFE = 2.65;
+const LAUNCH_TIME = 0.56;
+const BURST_LIFE = 2.95;
 const TOTAL_LIFE = LAUNCH_TIME + BURST_LIFE;
 
 const FIREWORK_VS = /* glsl */ `
@@ -99,7 +99,7 @@ void main() {
     if (willow > 0.5) {
       color = mix(color, vec3(3.5, 2.15, 0.78), smoothstep(0.45, 1.4, t) * 0.65);
     }
-    size = mix(0.35, 0.15, tail) * (0.56 + 0.54 * heat) * (0.85 + 0.35 * seed);
+    size = mix(0.28, 0.11, tail) * (0.58 + 0.50 * heat) * (0.85 + 0.35 * seed);
   }
 
   vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
@@ -272,8 +272,8 @@ export class AmbientFireworks {
     const pair = FESTIVE_PAIRS[this._pairCursor++ % FESTIVE_PAIRS.length];
     const cA = this._pairCursor % 4 === 0 && themeSparkColors?.[0] ? themeSparkColors[0] : pair[0];
     const cB = this._pairCursor % 4 === 0 && themeSparkColors?.[1] ? themeSparkColors[1] : pair[1];
-    const radius = 3.4 + Math.random() * 2.2;
-    const willow = Math.random() < 0.44 ? 1 : 0;
+    const radius = 4.2 + Math.random() * 2.4;
+    const willow = Math.random() < 0.54 ? 1 : 0;
 
     slot.origin.set(bx, by, bz, 0);
     slot.colorA.set(cA[0], cA[1], cA[2], radius);

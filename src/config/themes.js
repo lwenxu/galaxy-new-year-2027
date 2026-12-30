@@ -133,11 +133,11 @@ export const QUALITY_PRESETS = {
   medium: {
     id: 'medium',
     label: '标准',
-    scaleDesktop: 0.30,
-    scaleMobile: 0.20,
+    scaleDesktop: 0.40,
+    scaleMobile: 0.26,
     maxDpr: 1.25,
     maxDim: 1600,
-    sizeBoost: 1.14,
+    sizeBoost: 1.12,
   },
   high: {
     id: 'high',

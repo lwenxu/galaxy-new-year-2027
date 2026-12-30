@@ -166,64 +166,29 @@ export function createParticleEmitter(qualityScale, seed = 2027) {
     }
   };
 
-  /** 悬挂小宫灯（朱红温暖发光灯体 + 上下鎏金盖 + 轻摇动画） */
+  /** 悬挂小宫灯（摄影级 SDF 宫灯主精灵 kind=16 + 轻柔星尘环绕 + 随风轻摇！） */
   const addHangingLantern = (cx, cy, cz, scale, count, swayAmp = 0.08, seedPhase = rng.between(0, TAU)) => {
-    const c = Math.max(14, count);
     const anim = [8, swayAmp, cy + 0.35 * scale, 0];
-    // 中心炽亮朱红灯芯光珠，保证远看也能一眼辨认一串串喜庆红灯笼
-    add(cx, cy, cz, 1, 1.38, 0.04, 0.24 * scale, 11, {
-      rgb: [3.95, 0.65, 0.26],
-      mix: 0.86,
+    // 1 枚高精度 SDF 透光丝绸红宫灯主精灵（永远不被画质缩放丢弃！）
+    add(cx, cy, cz, 1, 1.15, 0.04, 1.12 * scale, 16, {
+      rgb: [2.4, 0.4, 0.15],
+      mix: 0.88,
       anim,
       phase: seedPhase,
-      speed: 0.45,
+      speed: 0.35,
     });
-    for (let i = 0; i < c; i++) {
-      const u = rng.rand();
+    // 辅以少量暖金流苏火花，在星云散开/倒计时时参与重组
+    const sparkC = Math.max(4, Math.round(count * 0.22));
+    for (let i = 0; i < sparkC; i++) {
       const a = rng.between(0, TAU);
-      if (u < 0.74) {
-        const v = rng.rand();
-        const r = scale * (0.22 + 0.30 * Math.sin(Math.PI * v)) + rng.normal(0, 0.012);
-        const y = cy - scale * 0.44 + v * scale * 0.88;
-        const isCore = rng.rand() < 0.34;
-        add(
-          cx + r * Math.cos(a) * (isCore ? 0.48 : 1.0),
-          y,
-          cz + r * Math.sin(a) * (isCore ? 0.48 : 1.0),
-          isCore ? 0 : 1,
-          isCore ? rng.between(1.35, 1.85) : rng.between(1.02, 1.55),
-          0.05,
-          rng.between(0.062, 0.125) * clamp(scale, 0.75, 1.45),
-          isCore ? 3 : 11,
-          {
-            rgb: isCore ? [4.15, 2.45, 0.72] : [3.85, 0.44, 0.22],
-            mix: 0.84,
-            anim,
-            phase: seedPhase,
-            speed: 0.35,
-          }
-        );
-      } else if (u < 0.90) {
-        const isTop = rng.rand() < 0.5;
-        const r = scale * rng.between(0.05, 0.26);
-        const y = cy + (isTop ? scale * 0.45 : -scale * 0.46);
-        add(cx + r * Math.cos(a), y, cz + r * Math.sin(a), 0, rng.between(1.05, 1.40), 0.22, 0.068, 2, {
-          rgb: [3.6, 2.65, 0.88],
-          mix: 0.78,
-          anim,
-          phase: seedPhase,
-        });
-      } else {
-        const t = rng.rand();
-        const r = scale * 0.06 * (0.4 + t);
-        const y = cy - scale * (0.48 + t * 0.42);
-        add(cx + r * Math.cos(a), y, cz + r * Math.sin(a), 1, rng.between(0.82, 1.25), 0.15, 0.055, 8, {
-          rgb: [3.6, 1.35, 0.42],
-          mix: 0.78,
-          anim: [8, swayAmp * 1.45, cy + 0.35 * scale, 0],
-          phase: seedPhase,
-        });
-      }
+      const r = scale * rng.between(0.05, 0.28);
+      const y = cy + rng.between(-0.55, 0.35) * scale;
+      add(cx + r * Math.cos(a), y, cz + r * Math.sin(a), 0, rng.between(0.75, 1.25), 0.15, 0.058, 8, {
+        rgb: [3.2, 1.55, 0.42],
+        mix: 0.78,
+        anim,
+        phase: seedPhase,
+      });
     }
   };
 
