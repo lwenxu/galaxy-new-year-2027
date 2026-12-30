@@ -48,9 +48,9 @@ void main() {
   float phase = aMeta.z;
   float layer = aMeta.w;
 
-  // 优雅的垂直循环升腾 + 柔和夜风摇曳
-  float minY = layer < 0.5 ? 0.6 : (layer < 1.5 ? 0.8 : 2.2);
-  float spanY = layer < 0.5 ? 14.5 : (layer < 1.5 ? 16.5 : 19.0);
+  // 优雅的垂直循环升腾 + 柔和夜风摇曳（远景灯海聚焦在低中空形成魔发奇缘地平线灯河！）
+  float minY = layer < 0.5 ? 1.2 : (layer < 1.5 ? 1.2 : 1.4);
+  float spanY = layer < 0.5 ? 12.5 : (layer < 1.5 ? 13.5 : 10.5);
   float yLocal = mod(position.y - minY + u_time * speed, spanY);
   float hNorm = yLocal / spanY;
 
@@ -210,42 +210,45 @@ export class SkyLanterns {
       idx++;
     };
 
-    // 1. 近景大光斑虚化框景孔明灯（30 盏：稳居画面左右边缘外侧，绝不遮挡城堡主立面！）
-    for (let i = 0; i < 30; i++) {
+    // 1. 近景大光斑虚化框景孔明灯（22 盏：优雅守候在画面最左右两侧边缘，营造电影级魔发奇缘大景深！）
+    for (let i = 0; i < 22; i++) {
       const side = i % 2 === 0 ? 1 : -1;
-      const x = side * rng.between(5.8, 11.4);
-      const z = rng.between(-9.2, -4.6);
-      const y = rng.between(0.8, 14.8);
-      pushLantern(x, y, z, rng.between(0.58, 0.88), rng.between(0.32, 0.54), 0, i / 30);
+      const x = side * rng.between(8.4, 13.8);
+      const z = rng.between(-8.8, -3.6);
+      const y = rng.between(1.6, 11.8);
+      pushLantern(x, y, z, rng.between(0.66, 0.98), rng.between(0.28, 0.48), 0, i / 22);
     }
 
-    // 2. 中景环绕城堡飞升的清晰孔明灯（166 盏：左右夹道簇拥城堡并从护城河畔暖金升空！）
-    for (let i = 0; i < 166; i++) {
+    // 2. 中景 U 形弧线环绕城堡升腾的温暖孔明灯（148 盏：从远岸与城堡双翼低空温柔涌起，上方留白衬托大烟花！）
+    for (let i = 0; i < 148; i++) {
       let x;
       let z;
       let y;
       if (i < 118) {
         const side = i % 2 === 0 ? 1 : -1;
-        x = side * rng.between(4.8, 13.5);
-        z = rng.between(-3.8, 8.8);
-        y = rng.between(0.8, 16.5);
+        const distOut = rng.between(4.6, 14.2);
+        x = side * distOut;
+        z = rng.between(-2.4, 9.2);
+        // U 形优美弧度分布：离城堡越远高度越高，中间留出洁净深蓝夜空衬托金色流星大弧线
+        y = rng.between(1.4, 5.2 + distOut * 0.48);
       } else {
-        // 城堡后方高空背景升腾（z > 4.2 干净处于城堡深度遮挡核之后）
-        x = rng.between(-11.5, 11.5);
-        z = rng.between(4.4, 11.8);
-        y = rng.between(4.2, 17.5);
+        // 城堡塔楼附近点缀 30 盏静谧飘浮的许愿天灯
+        const side = i % 2 === 0 ? 1 : -1;
+        x = side * rng.between(2.2, 5.2);
+        z = rng.between(1.8, 7.5);
+        y = rng.between(4.5, 11.2);
       }
-      pushLantern(x, y, z, rng.between(0.40, 0.68), rng.between(0.36, 0.66), 1, i / 166);
+      pushLantern(x, y, z, rng.between(0.38, 0.64), rng.between(0.30, 0.56), 1, i / 148);
     }
 
-    // 3. 远景漫天祈愿孔明灯海（250 盏：浩瀚温暖的金灯星海铺满深空地平线！）
-    for (let i = 0; i < 250; i++) {
-      const a = rng.between(-Math.PI * 0.85, Math.PI * 0.85);
-      const r = rng.between(11.5, 25.0);
-      const x = Math.sin(a) * r;
-      const z = Math.cos(a) * r * 0.85 + 6.5;
-      const y = rng.between(2.2, 20.5);
-      pushLantern(x, y, z, rng.between(0.30, 0.56), rng.between(0.24, 0.52), 2, i / 250);
+    // 3. 远景地平线漫天祈愿灯河（270 盏：沿城堡左右低空远岸成群升起，宛如星河灯潮！）
+    for (let i = 0; i < 270; i++) {
+      const side = i % 2 === 0 ? 1 : -1;
+      const distOut = rng.between(3.8, 22.0);
+      const x = side * distOut;
+      const z = rng.between(6.5, 22.0);
+      const y = rng.between(1.5, 6.4 + distOut * 0.34);
+      pushLantern(x, y, z, rng.between(0.24, 0.46), rng.between(0.22, 0.44), 2, i / 270);
     }
 
     const geom = new THREE.BufferGeometry();

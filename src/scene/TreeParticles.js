@@ -881,10 +881,11 @@ export class TreeParticles {
     this.points.frustumCulled = false;
     this.points.renderOrder = 3;
 
-    // 独立八芒迎新星愿晨星（精准对位迪士尼城堡中央最高尖塔顶）
-    const starZ = 0.30;
+    // 独立八芒迎新星愿晨星（精准闪耀于迪士尼金色飞星大弧线的流星头部！）
+    const starX = -4.15;
+    const starZ = 0.55;
     this.starGeometry = new THREE.BufferGeometry();
-    this.starGeometry.setAttribute('position', new THREE.Float32BufferAttribute([0, styleCfg.starHeight, starZ], 3));
+    this.starGeometry.setAttribute('position', new THREE.Float32BufferAttribute([starX, styleCfg.starHeight, starZ], 3));
     this.starUniforms = {
       u_time: { value: 0 },
       u_pixelScale: { value: 500 },
@@ -987,7 +988,7 @@ export class TreeParticles {
     this.bigSnowUniforms.u_skySpriteMode.value = cfg.skySpriteMode;
 
     const starPosAttr = this.starGeometry.getAttribute('position');
-    starPosAttr.setXYZ(0, 0, cfg.starHeight, 0.30);
+    starPosAttr.setXYZ(0, -4.15, cfg.starHeight, 0.55);
     starPosAttr.needsUpdate = true;
   }
 
@@ -1079,11 +1080,13 @@ export class TreeParticles {
 
     const star = this._starHitPoint.fromBufferAttribute(this.starGeometry.getAttribute('position'), 0);
     const morph = smooth(u.u_scatter.value);
+    star.x = THREE.MathUtils.lerp(star.x, 0, morph);
     star.y = THREE.MathUtils.lerp(
       star.y + 0.06 * Math.sin(u.u_time.value * 1.15) * (1 - morph),
       STAR_SCATTER_HEIGHT,
       morph
     );
+    star.z = THREE.MathUtils.lerp(star.z, 0, morph);
     camera.updateMatrixWorld();
     this.starPoints.localToWorld(star).applyMatrix4(camera.matrixWorldInverse);
     const depth = -star.z;

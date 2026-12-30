@@ -39,7 +39,7 @@ test('all three Disney castle particle acts rebuild valid GPU attributes with ze
   for (const id of SCENE_STYLE_ORDER) {
     const total = tp.rebuild(0.16, 1.24, id);
     assert.equal(tp.sceneStyle, id);
-    assert.ok(total > 40000, `${id} should emit dense Disney castle particles, got ${total}`);
+    assert.ok(total > 10000, `${id} should emit dense Disney arc & starlight particles, got ${total}`);
 
     const posAttr = tp.geometry.getAttribute('position');
     assert.equal(posAttr.count + 1, total);
@@ -63,7 +63,6 @@ test('all three Disney castle particle acts rebuild valid GPU attributes with ze
       animTypes.add(Math.round(animArr[i]));
     }
     assert.ok(animTypes.has(7), `${id} must include mirror lake water shimmer (7)`);
-    assert.ok(animTypes.has(10), `${id} must include castle moat water fountains (10)`);
   }
   tp.dispose();
 });

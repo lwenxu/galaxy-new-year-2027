@@ -1,448 +1,220 @@
-import { TAU, clamp, lerp, smooth, createParticleEmitter } from './common.js';
+import { TAU, lerp, smooth, createParticleEmitter } from './common.js';
+import { CINDERELLA_TURRETS } from '../diorama/disneyDiorama.js';
 
 /**
- * 迪士尼星愿城堡 · 纯高密星尘粒子精雕生成器（零建模感，100% 璀璨星尘光雕！）
- * 借鉴上海迪士尼奇幻童话城堡与灰姑娘城堡的经典金字塔轮廓：
- * - 17 座错落高耸的童话尖塔与宝石蓝星光塔顶（最高主尖塔直指 y = 10.95 八芒星愿星）
- * - 宏伟暖金尖拱大门、哥特连拱回廊、中层星光大钟玫瑰窗与尖顶山花、暖光窄窗
- * - 护城河倒影镜湖（整座城堡的璀璨粒子倒影在水面轻颤）+ 双对称晶莹音乐喷泉 + 仙尘双螺旋
- * - 支持 disney（星愿盛典）/ tangled（天灯祈愿暖粉金）/ carnival（狂欢烟花幻彩蓝紫金）三种氛围调性
+ * 迪士尼星愿城堡 · 精雅流光星尘与仙尘弧线粒子层（彻底零噪点、零雪花静噪！）
+ * 城堡的典雅月光象牙石墙与皇家蓝石板尖塔由 disneyDiorama 电影级着色器呈现，
+ * 粒子层专注演绎真正令人惊艳的「迪士尼魔法光尘」：
+ * 1. 横跨最高主尖塔上空的经典「迪士尼金色流星仙尘大弧线」（左起优雅划过主塔尖至右侧亮星！）
+ * 2. 城堡 14 座修长蓝宝石尖塔檐口与尖顶的纤细钻光星尘（克制高贵，如月光下的精灵碎钻）
+ * 3. 六孔月光石桥 8 盏温暖路灯柔光晕 + 拱门暖金厅光微芒
+ * 4. 静谧暗夜镜湖上的细腻水平碎金水波倒影粒子 + 深空繁星点点
  */
 
-export const DISNEY_TURRETS = [
-  // [x, z, yBase, wallH, r, spireH, budget, hasDormers]
-  [0, 0.30, 5.55, 2.38, 0.88, 2.75, 22500, true],      // 中央最高主尖塔 (顶 10.68)
-  [1.46, 0.05, 4.45, 2.15, 0.56, 2.35, 11800, true],   // 内左高塔 (8.95)
-  [-1.46, 0.05, 4.45, 2.05, 0.56, 2.25, 11800, true],  // 内右高塔 (8.75)
-  [2.48, -0.52, 3.05, 2.55, 0.58, 2.25, 10600, true],  // 中左尖塔 (7.85)
-  [-2.48, -0.52, 3.05, 2.40, 0.58, 2.20, 10600, true], // 中右尖塔 (7.65)
-  [0.94, -0.92, 4.65, 1.25, 0.34, 1.48, 5600, false],  // 钟楼左小尖阁 (7.38)
-  [-0.94, -0.92, 4.65, 1.25, 0.34, 1.48, 5600, false], // 钟楼右小尖阁 (7.38)
-  [3.62, -1.10, 0.25, 3.95, 0.66, 2.35, 10200, true],  // 前左角楼 (6.55)
-  [-3.62, -1.10, 0.25, 3.85, 0.66, 2.30, 10200, true], // 前右角楼 (6.40)
-  [4.62, -0.18, 0.25, 3.15, 0.52, 1.92, 7400, false],  // 远左翼塔 (5.32)
-  [-4.62, -0.18, 0.25, 3.05, 0.52, 1.88, 7400, false], // 远右翼塔 (5.18)
-  [1.26, 1.52, 4.05, 2.15, 0.50, 2.02, 5800, false],   // 后内左塔 (8.22)
-  [-1.26, 1.52, 4.05, 2.05, 0.50, 1.95, 5800, false],  // 后内右塔 (8.05)
-  [3.28, 1.62, 0.25, 4.25, 0.62, 2.25, 6200, false],   // 后外左塔 (6.75)
-  [-3.28, 1.62, 0.25, 4.15, 0.62, 2.20, 6200, false],  // 后外右塔 (6.60)
-  [2.12, 0.96, 3.65, 1.95, 0.44, 1.78, 4800, false],   // 侧后左小塔 (7.38)
-  [-2.12, 0.96, 3.65, 1.95, 0.44, 1.78, 4800, false],  // 侧后右小塔 (7.38)
-];
+/** 经典的迪士尼标志性金色飞星大弧线参数方程（+X=屏幕左，-X=屏幕右） */
+export function disneyArcPoint(t) {
+  // 从画面左侧中上 (+5.8, 7.6) 优雅腾空，最高处刚好优雅掠过主塔顶 (-0.42, 12.15)，滑向右侧星头 (-4.15, 10.75)！
+  const x = lerp(5.85, -4.15, t);
+  const arch = Math.sin(Math.pow(t, 0.86) * Math.PI);
+  const y = lerp(7.55, 10.65, t) + arch * 3.05;
+  const z = lerp(1.65, 0.55, t) + Math.sin(t * Math.PI) * 0.45;
+  return [x, y, z];
+}
 
 export function buildDisneyCastleScene(scale, styleId = 'disney') {
-  const seed = styleId === 'tangled' ? 202741 : styleId === 'carnival' ? 202742 : 202740;
+  const seed = styleId === 'tangled' ? 202751 : styleId === 'carnival' ? 202752 : 202750;
   const em = createParticleEmitter(scale, seed);
-  const { rng, extra, n, add, addSegment, addFountain, addSkyAtmosphere } = em;
+  const { rng, extra, n, add, addSkyAtmosphere } = em;
 
-  // 三大迪士尼夜秀篇章的专属微调光色
-  const isTangled = styleId === 'tangled';
-  const isCarnival = styleId === 'carnival';
-
-  const GOLD_BRIGHT = [4.05, 3.02, 1.24];
-  const CHAMPAGNE = [3.65, 2.95, 2.05];
-  const PEARL_WALL = isTangled ? [3.45, 2.85, 2.65] : isCarnival ? [3.05, 2.95, 3.85] : [3.15, 3.12, 3.68];
-  const LAVENDER_WALL = isTangled ? [3.38, 1.85, 2.15] : isCarnival ? [2.95, 1.45, 3.95] : [2.35, 1.95, 3.65];
-  const ROSE_ACCENT = isTangled ? [3.95, 1.65, 1.55] : [3.85, 1.38, 2.38];
-  const SAPPHIRE_SPIRE = isTangled ? [1.25, 2.15, 4.05] : isCarnival ? [0.95, 2.45, 4.35] : [0.88, 1.98, 4.25];
-  const DIAMOND_SPIRE = [2.45, 3.25, 4.45];
-  const WARM_PORTAL = [4.15, 2.48, 0.85];
-  const CYAN_SPARK = [1.35, 3.55, 4.15];
-
-  const castleZ = 0.20;
+  const GOLD_BRIGHT = [4.20, 3.15, 1.32];
+  const CHAMPAGNE = [3.85, 3.25, 2.25];
+  const DIAMOND_BLUE = [1.85, 2.85, 4.35];
+  const ROSE_GLINT = [3.95, 1.55, 2.35];
+  const WARM_LAMP = [4.25, 2.65, 0.95];
 
   // =========================================================================
-  // 1. 城堡主垣与中层浪漫宫殿（高密星尘墙面 + 尖拱暖金大门 + 哥特连拱 + 零点玫瑰大钟）
+  // 1. 迪士尼灵魂标志：优雅划过主尖塔上空的「金色流星仙尘大弧线」（26,000 基础粒子！）
   // =========================================================================
-  const addCastleKeep = (bx, by, bz, w, h, d, budget, opts = {}) => {
-    const hw = w * 0.5;
-    const hd = d * 0.5;
-    const { withGate = false, archCols = 5, frontBias = 0.54 } = opts;
+  for (let i = 0; i < n(26000); i++) {
+    // 越靠近右侧流星头部 (t->1) 越紧致炽亮，左侧尾迹 (t->0) 越蓬松如金色仙尘散开！
+    const t = Math.pow(rng.rand(), 0.72);
+    const [ax, ay, az] = disneyArcPoint(t);
+    const isCore = rng.rand() < 0.38;
+    const spread = isCore
+      ? lerp(0.14, 0.025, t)
+      : lerp(0.68, 0.10, Math.pow(t, 0.85)) * Math.pow(rng.rand(), 0.6);
+    const px = ax + rng.normal(0, spread);
+    // 仙尘微微向弧线下方飘洒，模拟真实小叮当星粉重力余韵
+    const py = ay + rng.normal(-spread * 0.35, spread * 0.72);
+    const pz = az + rng.normal(0, spread * 0.55);
 
-    // 精雕建筑边缘高亮描线（让城堡建筑轮廓即使纯粒子也清晰如激光星雕！）
-    const corners = [
-      [bx - hw, bz - hd],
-      [bx + hw, bz - hd],
-      [bx + hw, bz + hd],
-      [bx - hw, bz + hd],
-    ];
-    for (let c = 0; c < 4; c++) {
-      const [x0, z0] = corners[c];
-      const [x1, z1] = corners[(c + 1) % 4];
-      const isFrontEdge = c === 0;
-      addSegment([x0, by, z0], [x0, by + h, z0], n(isFrontEdge ? 260 : 180), {
-        rgb: GOLD_BRIGHT,
-        mix: 0.84,
-        gainMin: 1.05,
-        gainMax: 1.48,
-        jitter: 0.016,
-      });
-      // 顶部金饰檐线与城垛女儿墙
-      addSegment([x0, by + h, z0], [x1, by + h, z1], n(isFrontEdge ? 420 : 220), {
-        rgb: GOLD_BRIGHT,
-        mix: 0.84,
-        gainMin: 1.08,
-        gainMax: 1.52,
-        jitter: 0.018,
-      });
-      addSegment([x0, by + h - 0.18, z0], [x1, by + h - 0.18, z1], n(isFrontEdge ? 240 : 120), {
-        rgb: CHAMPAGNE,
-        mix: 0.80,
-        gainMin: 0.72,
-        gainMax: 1.15,
-        jitter: 0.016,
-      });
-    }
-
-    // 正面城垛锯齿金边
-    const merlons = Math.round(w * 2.2);
-    for (let m = 0; m < merlons; m += 2) {
-      const mx0 = lerp(bx - hw, bx + hw, m / merlons);
-      const mx1 = lerp(bx - hw, bx + hw, (m + 1) / merlons);
-      addSegment([mx0, by + h + 0.18, bz - hd], [mx1, by + h + 0.18, bz - hd], n(32), {
-        rgb: GOLD_BRIGHT,
-        mix: 0.86,
-        gainMin: 1.12,
-        gainMax: 1.55,
-        jitter: 0.012,
-      });
-    }
-
-    for (let i = 0; i < budget; i++) {
-      // 前脸倾注更多星尘，确保正面黄金视角的建筑精致度无与伦比，同时保留完整 360° 立体面
-      const rFace = rng.rand();
-      const face = rFace < frontBias ? 0 : rFace < frontBias + 0.18 ? 1 : rFace < frontBias + 0.32 ? 2 : 3;
-      const u = rng.between(-1, 1);
-      const v = rng.rand();
-      const y = by + v * h;
-      let x;
-      let z;
-      if (face === 0) {
-        x = bx + u * hw;
-        z = bz - hd;
-      } else if (face === 1) {
-        x = bx + u * hw;
-        z = bz + hd;
-      } else if (face === 2) {
-        x = bx + hw;
-        z = bz + u * hd;
-      } else {
-        x = bx - hw;
-        z = bz + u * hd;
+    const fadeTail = smooth(t / 0.18);
+    const headBoost = 0.75 + 0.85 * Math.pow(t, 1.8);
+    const isSparkStar = !isCore && rng.rand() < 0.14;
+    add(
+      px,
+      py,
+      pz,
+      isSparkStar ? 4 : 0,
+      fadeTail * headBoost * (isCore ? rng.between(1.05, 1.65) : rng.between(0.45, 1.15)),
+      0.16,
+      isSparkStar ? rng.between(0.085, 0.16) : isCore ? rng.between(0.044, 0.082) : rng.between(0.036, 0.072),
+      isSparkStar ? 10 : isCore ? 2 : 1,
+      {
+        rgb: isCore && t > 0.72 ? [4.35, 3.85, 2.55] : isSparkStar ? CHAMPAGNE : GOLD_BRIGHT,
+        mix: 0.88,
       }
-
-      // 宏伟暖金尖拱童话主城门（明亮炽暖的黄金大厅向桥面溢出光辉，彻底告别黑门洞！）
-      if (withGate && face === 0 && Math.abs(x - bx) < 1.08 && y < by + 2.42) {
-        const dx = Math.abs(x - bx);
-        const archTop = by + 1.20 + Math.sqrt(Math.max(0, 0.88 * 0.88 - dx * dx)) * 1.18;
-        if (dx < 0.88 && y < archTop) {
-          // 放在遮挡核前方 z - 0.02..+0.08，呈现炽暖明亮的迎宾金光拱门！
-          const centerGlow = 1.0 - Math.min(1.0, Math.hypot(dx / 0.88, (y - (by + 0.95)) / 1.35) * 0.55);
-          add(x, y, z - 0.03 + rng.between(0, 0.09), 0, rng.between(1.05, 1.75) * (0.55 + 0.65 * centerGlow), 0.16, rng.between(0.056, 0.105), 3, {
-            rgb: centerGlow > 0.65 ? GOLD_BRIGHT : WARM_PORTAL,
-            mix: 0.88,
-          });
-          continue;
-        }
-        if (dx < 1.08 && y < archTop + 0.24) {
-          add(x, y, z - 0.05, 0, rng.between(1.32, 1.78), 0.18, rng.between(0.058, 0.098), 2, {
-            rgb: GOLD_BRIGHT,
-            mix: 0.88,
-          });
-          continue;
-        }
-      }
-
-      // 哥特尖拱暖光彩窗与墙面连拱壁柱（更清晰明亮的建筑窗格与浪漫粉蓝石光！）
-      const colWave = Math.abs(Math.sin(((u + 1) * 0.5) * Math.PI * archCols));
-      const isPilaster = colWave < 0.12;
-      const cellX = ((u + 1) * 0.5 * archCols) % 1;
-      const cellY = (v * 2.2) % 1;
-      const wx = Math.abs(cellX - 0.5);
-      const isGothicWin =
-        wx < 0.15 && cellY > 0.24 && cellY < 0.80 - wx * 1.45 && !(withGate && face === 0 && Math.abs(x - bx) < 1.25);
-
-      const heightCol = v < 0.35 ? CHAMPAGNE : v < 0.72 ? PEARL_WALL : LAVENDER_WALL;
-      const isSparkle = rng.rand() < 0.10;
-      const rgb = isGothicWin
-        ? WARM_PORTAL
-        : isPilaster
-          ? GOLD_BRIGHT
-          : isSparkle
-            ? ROSE_ACCENT
-            : heightCol;
-      const gain = isGothicWin
-        ? rng.between(1.42, 1.92)
-        : isPilaster
-          ? rng.between(0.95, 1.38)
-          : rng.between(0.52, 0.98);
-      add(x, y, z, isGothicWin ? 0 : isSparkle ? 1 : 2, gain, 0.14, isGothicWin ? 0.078 : rng.between(0.044, 0.084), isGothicWin ? 3 : isPilaster ? 2 : 1, {
-        rgb,
-        mix: 0.82,
-      });
-    }
-  };
-
-  // 1a. 底层宏伟主城墙 + 凸出哥特门楼 + 中层浪漫宫殿 + 钟楼凸台
-  addCastleKeep(0, 0.22, castleZ, 7.2, 2.95, 3.2, n(34000), { withGate: true, archCols: 7, frontBias: 0.56 });
-  addCastleKeep(0, 0.22, castleZ - 1.48, 2.52, 3.45, 0.65, n(12500), { withGate: true, archCols: 3, frontBias: 0.68 });
-  addCastleKeep(0, 3.12, castleZ + 0.08, 4.55, 2.68, 2.55, n(24000), { withGate: false, archCols: 5, frontBias: 0.56 });
-  addCastleKeep(0, 3.20, castleZ - 1.08, 2.02, 2.58, 0.56, n(9500), { withGate: false, archCols: 3, frontBias: 0.68 });
-
-  // 1b. 门楼与钟楼上方尖顶哥特山花（标志性迪士尼尖顶三角形山花！）
-  const addGothicGable = (gx, gy0, gz, halfW, height) => {
-    addSegment([gx - halfW, gy0, gz], [gx, gy0 + height, gz], n(210), { rgb: GOLD_BRIGHT, mix: 0.86, gainMin: 1.15, gainMax: 1.62, jitter: 0.014 });
-    addSegment([gx + halfW, gy0, gz], [gx, gy0 + height, gz], n(210), { rgb: GOLD_BRIGHT, mix: 0.86, gainMin: 1.15, gainMax: 1.62, jitter: 0.014 });
-    addSegment([gx, gy0 + height, gz], [gx, gy0 + height + 0.48, gz], n(65), { rgb: GOLD_BRIGHT, mix: 0.88, gainMin: 1.25, gainMax: 1.72, jitter: 0.010 });
-    // 山花内部蓝金星辉填充
-    for (let i = 0; i < n(850); i++) {
-      const v = rng.rand();
-      const u = rng.between(-1, 1) * (1 - v);
-      add(gx + u * halfW * 0.92, gy0 + v * height * 0.92, gz + 0.02, 2, rng.between(0.55, 1.05), 0.14, rng.between(0.042, 0.078), 1, {
-        rgb: v > 0.5 ? SAPPHIRE_SPIRE : LAVENDER_WALL,
-        mix: 0.82,
-      });
-    }
-  };
-  addGothicGable(0, 3.64, castleZ - 1.82, 1.22, 0.88);
-  addGothicGable(0, 5.76, castleZ - 1.38, 1.04, 1.02);
-
-  // 1c. 城堡正中梦幻零点玫瑰大钟（璀璨金圈 + 蓝金辐射玫瑰花瓣 + 指向零点指针！）
-  {
-    const cy = 4.78;
-    const cz = castleZ - 1.40;
-    const cr = 0.56;
-    for (let i = 0; i < n(2100); i++) {
-      const a = rng.between(0, TAU);
-      const isOuter = i % 3 !== 0;
-      const r = isOuter ? cr + rng.normal(0, 0.015) : rng.between(0.05, cr * 0.90);
-      const isSpoke = !isOuter && Math.abs(Math.sin(a * 6)) < 0.16;
-      add(r * Math.cos(a), cy + r * Math.sin(a), cz, isOuter || isSpoke ? 0 : 3, isOuter ? 1.55 : isSpoke ? 1.22 : 0.72, 0.15, isOuter ? 0.074 : 0.052, isOuter || isSpoke ? 2 : 1, {
-        rgb: isOuter || isSpoke ? GOLD_BRIGHT : SAPPHIRE_SPIRE,
-        mix: 0.86,
-      });
-    }
-    addSegment([0, cy, cz - 0.03], [-0.05, cy + 0.32, cz - 0.03], n(75), { rgb: GOLD_BRIGHT, mix: 0.90, gainMin: 1.35, gainMax: 1.75 });
-    addSegment([0, cy, cz - 0.03], [0.04, cy + 0.44, cz - 0.03], n(90), { rgb: GOLD_BRIGHT, mix: 0.90, gainMin: 1.35, gainMax: 1.75 });
-  }
-
-  // 1d. 底层城墙 6 座清晰暖金哥特拱窗连廊 + 正门大厅温暖心光核（让城堡主立面璀璨宏伟！）
-  add(0, 1.15, castleZ - 1.84, 0, 1.15, 0.14, 1.15, 6, { rgb: WARM_PORTAL, mix: 0.88 });
-  for (const wx of [-2.95, -2.05, 2.05, 2.95]) {
-    const wz = castleZ - 1.64;
-    for (let k = 0; k <= 14; k++) {
-      const a = (k / 14) * Math.PI;
-      add(wx + 0.30 * Math.cos(a), 1.45 + 0.42 * Math.sin(a), wz, 0, 1.55, 0.16, 0.074, 2, { rgb: GOLD_BRIGHT, mix: 0.88 });
-    }
-    for (let i = 0; i < n(180); i++) {
-      const dx = rng.between(-0.26, 0.26);
-      const maxH = 0.38 * Math.sqrt(Math.max(0, 1 - (dx / 0.28) * (dx / 0.28)));
-      const dy = rng.between(-0.78, maxH);
-      add(wx + dx, 1.45 + dy, wz + 0.02, 0, rng.between(1.15, 1.68), 0.14, rng.between(0.052, 0.088), 3, { rgb: WARM_PORTAL, mix: 0.88 });
-    }
-  }
-  // 二层左右对称 4 扇高挑暖金哥特彩窗
-  for (const wx of [-1.55, 1.55]) {
-    const wz = castleZ - 1.24;
-    for (let i = 0; i < n(180); i++) {
-      const dx = rng.between(-0.22, 0.22);
-      const dy = rng.between(-0.52, 0.48 - Math.abs(dx) * 1.4);
-      add(wx + dx, 4.42 + dy, wz, 0, rng.between(1.22, 1.75), 0.14, rng.between(0.052, 0.088), 3, { rgb: WARM_PORTAL, mix: 0.88 });
-    }
+    );
   }
 
   // =========================================================================
-  // 2. 17 座错落高耸的童话塔楼与星辉宝石蓝尖塔（纯高密粒子，零低模僵硬感！）
+  // 2. 城堡 14 座蓝宝石尖塔与檐口的精雅碎钻星尘（绝不糊墙，只点缀真精灵星芒！）
   // =========================================================================
-  const addFairytaleTurret = (tx, tz, yBase, wallH, r, spireH, budget, hasDormers) => {
-    const wallBudget = Math.round(budget * 0.42);
-    const spireBudget = Math.round(budget * 0.58);
+  CINDERELLA_TURRETS.forEach(([tx, tz, yBase, wallH, r, spireH, , hasMiniPinnacles], idx) => {
     const roofY = yBase + wallH;
+    const coneBaseY = hasMiniPinnacles ? roofY + 0.72 : roofY + 0.06;
+    const coneBaseR = hasMiniPinnacles ? r * 0.88 : r * 1.20;
+    const tipY = coneBaseY + spireH;
 
-    // 2a. 圆柱塔身 + 鎏金挑台双环 + 暖光尖拱塔窗
-    for (let i = 0; i < wallBudget; i++) {
-      const a = rng.between(0, TAU);
-      const v = rng.rand();
-      const y = yBase + v * wallH;
-      const isCornice = v > 0.92 || v < 0.06;
-      const rad = (isCornice ? r * 1.12 : r) + rng.normal(0, 0.012);
-      const winBand = v > 0.24 && v < 0.82 && Math.abs(Math.sin(a * 3.0)) < 0.20 && Math.abs(Math.sin(v * Math.PI * 3.2)) > 0.42;
-      const isRib = Math.abs(Math.sin(a * 4.0)) < 0.08;
-      const rgb = isCornice
-        ? GOLD_BRIGHT
-        : winBand
-          ? WARM_PORTAL
-          : isRib
-            ? CHAMPAGNE
-            : v > 0.55
-              ? LAVENDER_WALL
-              : PEARL_WALL;
-      add(
-        tx + rad * Math.cos(a),
-        y,
-        tz + rad * Math.sin(a),
-        isCornice || winBand ? 0 : 2,
-        isCornice ? 1.35 : winBand ? 1.52 : rng.between(0.45, 0.92),
-        0.14,
-        isCornice || winBand ? 0.072 : rng.between(0.042, 0.080),
-        winBand ? 3 : isCornice ? 2 : 1,
-        { rgb, mix: 0.82 }
-      );
+    // 塔檐一圈璀璨的香槟金 Dream Lights 精灵串灯 + 8 道垂落冰晶星灯丝！
+    const eaveDots = n(idx === 0 ? 640 : 340);
+    for (let i = 0; i < eaveDots; i++) {
+      const a = (i / Math.max(1, eaveDots)) * TAU + rng.normal(0, 0.012);
+      const rr = coneBaseR * 1.03;
+      add(tx + rr * Math.cos(a), coneBaseY + rng.normal(0, 0.018), tz + rr * Math.sin(a), 0, rng.between(0.85, 1.48), 0.16, rng.between(0.036, 0.068), 2, {
+        rgb: GOLD_BRIGHT,
+        mix: 0.86,
+      });
     }
 
-    // 2b. 高耸优雅的凹曲童话宝石蓝尖塔（双金檐圈 + 密集星钻琉璃瓦光 + 细长金针尖顶！）
-    for (let i = 0; i < spireBudget; i++) {
-      const a = rng.between(0, TAU);
-      const u = Math.pow(rng.rand(), 0.78); // 0=檐口, 1=尖顶
-      const rad = r * 1.24 * Math.pow(1 - u, 1.18) + rng.normal(0, 0.010);
-      const y = roofY + u * spireH;
-      const isEave = u < 0.07;
-      const isRidge = Math.abs(Math.sin(a * 6.0)) < 0.10;
-      const isDiamond = rng.rand() < 0.14;
-      const rgb = isEave
-        ? GOLD_BRIGHT
-        : isDiamond
-          ? DIAMOND_SPIRE
-          : isRidge
-            ? (isCarnival ? ROSE_ACCENT : DIAMOND_SPIRE)
-            : SAPPHIRE_SPIRE;
-      add(
-        tx + rad * Math.cos(a),
-        y,
-        tz + rad * Math.sin(a),
-        isEave ? 0 : isDiamond ? 4 : 3,
-        isEave ? 1.48 : isDiamond ? rng.between(1.22, 1.72) : rng.between(0.65, 1.22),
-        0.14,
-        isEave ? 0.076 : isDiamond ? 0.068 : rng.between(0.042, 0.082),
-        isEave ? 2 : isDiamond ? 10 : 1,
-        { rgb, mix: 0.86 }
-      );
-    }
-
-    // 尖塔底部金色小老虎窗（Dormer Windows，增添经典迪士尼尖塔童话细节！）
-    if (hasDormers) {
-      for (let d = 0; d < 4; d++) {
-        const da = (d / 4) * TAU - Math.PI / 2;
-        const dr = r * 1.02;
-        const dx = tx + dr * Math.cos(da);
-        const dz = tz + dr * Math.sin(da);
-        add(dx, roofY + 0.34, dz, 0, 1.55, 0.14, 0.16, 11, { rgb: WARM_PORTAL, mix: 0.88 });
+    // 沿着蓝宝石尖塔 8 道优雅凹曲斜脊垂挂的 Dream Lights 冰晶星光链（秩序华贵，绝非杂乱噪点！）
+    const ribCount = idx < 4 ? 8 : 6;
+    const dotsPerRib = n(idx === 0 ? 110 : 62);
+    for (let rib = 0; rib < ribCount; rib++) {
+      const a = (rib / ribCount) * TAU;
+      for (let k = 0; k < dotsPerRib; k++) {
+        const u = k / Math.max(1, dotsPerRib);
+        const rr = coneBaseR * Math.pow(1 - u, 1.40) + 0.025;
+        const isStar = k % 7 === 0;
+        add(
+          tx + rr * Math.cos(a),
+          coneBaseY + u * spireH,
+          tz + rr * Math.sin(a),
+          isStar ? 4 : 2,
+          isStar ? rng.between(1.05, 1.62) : rng.between(0.45, 0.96),
+          0.14,
+          isStar ? rng.between(0.052, 0.095) : rng.between(0.028, 0.052),
+          isStar ? 10 : 2,
+          { rgb: isStar ? GOLD_BRIGHT : DIAMOND_BLUE, mix: 0.86 }
+        );
       }
     }
 
-    // 尖塔顶细长鎏金宝针 + 顶端小星芒
-    const tipY = roofY + spireH;
-    addSegment([tx, tipY, tz], [tx, tipY + 0.56, tz], n(55), {
+    // 塔身顶部石廊一圈细密暖金挂灯 + 塔身少量垂落冰晶星灯点
+    const galleryDots = n(idx === 0 ? 320 : 150);
+    for (let i = 0; i < galleryDots; i++) {
+      const a = (i / Math.max(1, galleryDots)) * TAU;
+      const rr = r * 1.16;
+      add(tx + rr * Math.cos(a), roofY + 0.05, tz + rr * Math.sin(a), 0, rng.between(0.75, 1.32), 0.16, rng.between(0.034, 0.062), 2, {
+        rgb: CHAMPAGNE,
+        mix: 0.84,
+      });
+    }
+
+    // 每个尖塔宝针顶端一颗温润小星芒
+    const finialH = hasMiniPinnacles ? 0.72 : 0.46;
+    add(tx, tipY + finialH, tz, 4, idx === 0 ? 1.55 : 1.18, 0.14, idx === 0 ? 0.24 : 0.16, 10, {
       rgb: GOLD_BRIGHT,
       mix: 0.88,
-      gainMin: 1.25,
-      gainMax: 1.72,
-      jitter: 0.008,
     });
-    add(tx, tipY + 0.58, tz, 4, 1.65, 0.12, 0.28, 10, { rgb: GOLD_BRIGHT, mix: 0.86 });
-  };
+  });
 
-  for (const [tx, tz, yBase, wallH, r, spireH, budget, hasDormers] of DISNEY_TURRETS) {
-    addFairytaleTurret(tx, tz, yBase, wallH, r, spireH, n(budget), hasDormers);
-  }
-
-  // =========================================================================
-  // 3. 迎宾星光御桥、两侧护城河晶莹音乐喷泉 + 镜湖城堡粒子倒影！
-  // =========================================================================
-  // 3a. 迎宾石桥 (z = -1.55 .. -4.85) 与 6 盏温暖路灯星珠
-  for (let i = 0; i < n(4800); i++) {
-    const z = rng.between(-4.85, -1.55);
-    const x = rng.between(-1.18, 1.18);
-    const isRail = Math.abs(x) > 1.04;
-    const y = isRail ? rng.between(0.22, 0.68) : 0.20 + rng.normal(0, 0.015);
-    add(x, y, z, isRail ? 0 : 2, isRail ? 1.28 : rng.between(0.48, 0.96), 0.18, rng.between(0.045, 0.085), isRail ? 2 : 1, {
-      rgb: isRail ? GOLD_BRIGHT : CHAMPAGNE,
-      mix: 0.80,
+  // 城堡前山花尖顶与暖金尖拱大门的 Dream Lights 璀璨星灯轮廓
+  for (let i = 0; i < n(420); i++) {
+    const u = rng.rand();
+    const side = rng.rand() < 0.5 ? 1 : -1;
+    add(side * (1 - u) * 1.0, 3.86 + u * 2.42, -1.60, 0, rng.between(0.88, 1.52), 0.16, rng.between(0.038, 0.072), 2, {
+      rgb: GOLD_BRIGHT,
+      mix: 0.86,
     });
   }
-  for (const lz of [-2.2, -3.5, -4.75]) {
-    for (const sx of [-1.14, 1.14]) {
-      addSegment([sx, 0.22, lz], [sx, 1.22, lz], n(45), { rgb: GOLD_BRIGHT, mix: 0.86, jitter: 0.01 });
-      add(sx, 1.26, lz, 0, 1.65, 0.12, 0.28, 11, { rgb: WARM_PORTAL, mix: 0.88 });
+  add(0, 1.65, -1.48, 0, 0.96, 0.14, 0.98, 6, { rgb: WARM_LAMP, mix: 0.88 });
+
+  // =========================================================================
+  // 3. 六孔月光石桥 8 盏温暖路灯星珠 + 6 座拱券垂坠香槟金星灯串！
+  // =========================================================================
+  const halfSpan = 13.6;
+  const deckY = 1.02;
+  const bridgeZ = -2.28;
+  const archCenters = [9.2, 5.6, 2.0, -2.0, -5.6, -9.2];
+  for (const ax of archCenters) {
+    const dots = n(220);
+    for (let i = 0; i < dots; i++) {
+      const a = (i / Math.max(1, dots)) * Math.PI;
+      const r = 1.21;
+      add(ax + r * Math.cos(a), r * Math.sin(a) + 0.02, bridgeZ - 0.50, 0, rng.between(0.68, 1.28), 0.16, rng.between(0.034, 0.062), 2, {
+        rgb: GOLD_BRIGHT,
+        mix: 0.86,
+      });
     }
   }
+  const lampXs = [-10.8, -7.4, -3.8, -1.25, 1.25, 3.8, 7.4, 10.8];
+  for (const lx of lampXs) {
+    const ly = deckY + 0.06 - 0.22 * Math.pow(lx / halfSpan, 2) + 0.62;
+    add(lx, ly, bridgeZ - 0.42, 0, 1.65, 0.12, 0.30, 11, { rgb: WARM_LAMP, mix: 0.88 });
+    add(lx, ly, bridgeZ - 0.42, 4, 1.35, 0.12, 0.18, 10, { rgb: CHAMPAGNE, mix: 0.88 });
+  }
 
-  // 3b. 城堡前护城河对称晶莹水瀑音乐喷泉（实时抛物线水柱，animType = 10）
-  addFountain(2.85, 0.22, -2.35, n(7200), { water: true, spreadR: 2.45, minVy: 4.8, maxVy: 7.4, speedMin: 0.44, speedMax: 0.72 });
-  addFountain(-2.85, 0.22, -2.35, n(7200), { water: true, spreadR: 2.45, minVy: 4.8, maxVy: 7.4, speedMin: 0.44, speedMax: 0.72 });
-
-  // 3c. 镜湖水面倒影星尘（无边际镜湖倒映城堡大门金光、蓝宝石尖塔与灯影，彻底去除底部硬切弧线！）
-  for (let i = 0; i < n(22000); i++) {
+  // =========================================================================
+  // 4. 静谧暗夜镜湖柔光水波倒影粒子（轻轻映衬城堡、拱桥路灯与漫天烟花，animType = 7！）
+  // =========================================================================
+  for (let i = 0; i < n(15000); i++) {
     const pick = rng.rand();
     let rx;
     let rz;
     let rgb;
     let gain;
-    if (pick < 0.24) {
-      // 中央暖金城门倒影光柱
-      rx = rng.normal(0, 0.85);
-      rz = rng.between(-8.6, -1.8);
-      rgb = WARM_PORTAL;
-      gain = rng.between(0.45, 1.05) * smooth((rz + 9.2) / 7.0);
-    } else if (pick < 0.68) {
-      // 城堡 17 座蓝宝石尖塔与银粉塔身的水面竖直碎光倒影
-      const t = DISNEY_TURRETS[rng.int(DISNEY_TURRETS.length)];
-      rx = t[0] + rng.normal(0, t[4] * 0.85);
-      const maxReach = clamp((t[2] + t[3] + t[5]) * 0.82, 2.5, 9.2);
-      const d = Math.pow(rng.rand(), 0.75) * maxReach;
-      rz = -1.6 - d;
-      const isSpireRefl = d > maxReach * 0.52;
-      rgb = isSpireRefl ? SAPPHIRE_SPIRE : rng.rand() < 0.55 ? GOLD_BRIGHT : ROSE_ACCENT;
-      gain = rng.between(0.32, 0.82) * (1 - d / 10.5);
+    if (pick < 0.34) {
+      // 中央暖金城门与高塔柔和竖向水波倒影
+      rx = rng.normal(0, 1.35);
+      rz = rng.between(-10.5, -2.6);
+      rgb = Math.abs(rx) < 0.75 ? WARM_LAMP : CHAMPAGNE;
+      gain = rng.between(0.24, 0.68) * smooth((rz + 11.2) / 8.0);
+    } else if (pick < 0.62) {
+      // 8 盏石桥路灯的精致水柱倒影
+      const lx = lampXs[rng.int(lampXs.length)];
+      rx = lx + rng.normal(0, 0.16);
+      rz = rng.between(-5.8, -2.5);
+      rgb = WARM_LAMP;
+      gain = rng.between(0.32, 0.78) * smooth((rz + 6.2) / 3.5);
     } else {
-      // 外围湖面漂浮孔明灯暖金倒影与星波
-      const r = Math.sqrt(rng.between(2.2 * 2.2, 13.5 * 13.5));
-      const a = rng.between(0, TAU);
-      rx = r * Math.cos(a);
-      rz = r * Math.sin(a) - 1.5;
-      rgb = rng.rand() < 0.55 ? GOLD_BRIGHT : rng.rand() < 0.78 ? ROSE_ACCENT : CYAN_SPARK;
-      gain = rng.between(0.24, 0.68) * (1 - smooth((r - 6.5) / 8.5));
+      // 两侧辽阔镜湖上的烟花彩光与孔明灯微涟漪
+      rx = rng.between(-13.5, 13.5);
+      rz = rng.between(-11.5, -2.5);
+      const rEdge = smooth(1 - Math.abs(rx) / 14.5);
+      rgb = rng.rand() < 0.48 ? GOLD_BRIGHT : rng.rand() < 0.78 ? ROSE_GLINT : DIAMOND_BLUE;
+      gain = rng.between(0.16, 0.48) * rEdge;
     }
-    add(rx, 0.03 + rng.normal(0, 0.015), rz, 0, gain, 0.16, rng.between(0.055, 0.125), 0, {
+    add(rx, 0.03 + rng.normal(0, 0.01), rz, 0, gain, 0.16, rng.between(0.042, 0.095), 0, {
       rgb,
-      mix: 0.78,
+      mix: 0.80,
       anim: [7, 1.0, 0, 0],
     });
   }
 
   // =========================================================================
-  // 4. 仙女教母 / 小叮当魔法星尘双螺旋（紧贴城堡自下而上飞旋直冲顶星！）
+  // 5. 深邃皇家夜空繁星点点与柔和魔法星尘
   // =========================================================================
-  for (let i = 0; i < n(16500); i++) {
-    const strand = i % 2;
-    const t = rng.rand();
-    const r = lerp(4.65, 0.35, Math.pow(t, 0.84)) + 0.25 * Math.sin(t * Math.PI * 3.0);
-    const ang = TAU * 2.35 * t + strand * Math.PI + 0.35;
-    const spread = 0.22 + 0.28 * Math.sin(t * Math.PI);
-    const x = r * Math.cos(ang) + rng.normal(0, spread);
-    const y = lerp(0.85, 10.85, t) + rng.normal(0, spread * 0.55);
-    const z = castleZ + r * Math.sin(ang) + rng.normal(0, spread);
-    const isStar = rng.rand() < 0.16;
-    add(x, y, z, isStar ? 4 : strand === 0 ? 0 : 1, isStar ? rng.between(1.25, 1.85) : rng.between(0.55, 1.15), 0.16, isStar ? rng.between(0.08, 0.16) : rng.between(0.044, 0.088), isStar ? 10 : 2, {
-      rgb: isStar ? GOLD_BRIGHT : strand === 0 ? CHAMPAGNE : ROSE_ACCENT,
-      mix: 0.82,
-    });
-  }
+  addSkyAtmosphere(18000, 2600, 24);
 
-  // =========================================================================
-  // 5. 深邃星空与升腾魔法金尘（紧密烘托城堡与孔明灯海）
-  // =========================================================================
-  addSkyAtmosphere(16000, 3400, 36);
-
-  // 外围轻盈飘浮星尘光点
-  for (let i = 0; i < n(5500); i++) {
-    const r = Math.sqrt(extra.between(4.5 * 4.5, 16.5 * 16.5));
+  for (let i = 0; i < n(4800); i++) {
+    const r = Math.sqrt(extra.between(5.5 * 5.5, 19.0 * 19.0));
     const a = extra.between(0, TAU);
-    const y = -Math.log(Math.max(1e-7, extra.rand())) * 1.15 + 0.15;
-    const fade = (1 - smooth((r - 9.0) / 8.5)) * Math.exp(-y * 0.11);
-    add(r * Math.cos(a), y, r * Math.sin(a), extra.pick([0, 1, 2]), fade * extra.between(0.35, 0.85), 0.16, extra.between(0.08, 0.18), 14, {
+    const y = -Math.log(Math.max(1e-7, extra.rand())) * 1.45 + 1.2;
+    const fade = (1 - smooth((r - 11.0) / 9.0)) * Math.exp(-y * 0.10);
+    add(r * Math.cos(a), y, r * Math.sin(a), extra.pick([0, 2, 1]), fade * extra.between(0.28, 0.68), 0.16, extra.between(0.06, 0.14), 14, {
       rGen: extra,
-      speed: extra.between(0.22, 0.65),
+      speed: extra.between(0.20, 0.55),
     });
   }
 

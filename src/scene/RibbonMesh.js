@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { DEFAULT_SCENE_STYLE, resolveSceneStyle } from '../config/scenes.js';
-import { TAU, lerp } from './builders/common.js';
+import { disneyArcPoint } from './builders/disneyCastleBuilder.js';
+
+/**
+ * 迪士尼灵魂金光飞星弧带（紧贴主尖塔上空从左向右划出的优雅金色流光彗尾！）
+ */
 
 const RIBBON_VS = /* glsl */ `
 uniform float u_time;
@@ -10,18 +14,11 @@ attribute float aProgress;
 
 out float v_edge;
 out float v_progress;
-out float v_facing;
 
 void main() {
   vec3 p = position;
-  p.y += 0.055 * sin(u_time * 1.15 + aProgress * 9.0);
-
-  vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
-  vec4 clip = projectionMatrix * mvPos;
-  gl_Position = clip;
-
-  vec4 axisClip = projectionMatrix * vec4(modelViewMatrix[3].xyz + modelViewMatrix[1].xyz * p.y, 1.0);
-  v_facing = clamp((axisClip.w - clip.w) / max(length(p.xz), 0.1), -1.0, 1.0);
+  p.y += 0.032 * sin(u_time * 1.2 + aProgress * 6.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   v_edge = aEdge;
   v_progress = aProgress;
 }
@@ -35,76 +32,43 @@ uniform vec3 u_ribbonColor;
 
 in float v_edge;
 in float v_progress;
-in float v_facing;
 
 out vec4 fragColor;
 
 void main() {
-  float fadeScatter = 1.0 - smoothstep(0.0, 0.48, u_scatter);
+  float fadeScatter = 1.0 - smoothstep(0.0, 0.45, u_scatter);
   if (fadeScatter <= 0.001) discard;
 
-  float ribbonFront = smoothstep(0.16, 0.80, u_intro);
-  float reveal = 1.0 - smoothstep(ribbonFront - 0.06, ribbonFront + 0.01, v_progress);
+  float ribbonFront = smoothstep(0.22, 0.84, u_intro);
+  float reveal = 1.0 - smoothstep(ribbonFront - 0.08, ribbonFront + 0.01, v_progress);
   if (reveal <= 0.001) discard;
 
-  float center = pow(max(0.0, 1.0 - abs(v_edge)), 0.82);
-  float shimmer = 0.84 + 0.16 * sin(v_progress * 160.0 - u_time * 1.9);
-  float envelope = smoothstep(0.0, 0.04, v_progress) * (1.0 - smoothstep(0.94, 1.0, v_progress));
-  float depth = 0.56 + 0.44 * smoothstep(-0.65, 0.65, v_facing);
+  // 纤细如丝的中心光核，越靠近右侧流星头部 (v_progress -> 1) 越炽亮锐利！
+  float center = pow(max(0.0, 1.0 - abs(v_edge)), 2.2);
+  float taper = smoothstep(0.0, 0.32, v_progress) * (1.0 - smoothstep(0.96, 1.0, v_progress));
+  float headBright = 0.35 + 1.35 * pow(v_progress, 2.0);
+  float shimmer = 0.88 + 0.12 * sin(v_progress * 90.0 - u_time * 3.2);
 
-  float leadGlow = exp(-pow((v_progress - ribbonFront) * 18.0, 2.0)) * (1.0 - smoothstep(0.74, 0.86, u_intro));
-
-  float c1 = fract(u_time * 0.18);
-  float c2 = fract(u_time * 0.18 + 0.5);
+  // 周期性沿弧线飞驰而过的金色许愿流星高光
+  float c1 = fract(u_time * 0.22);
   float d1 = v_progress - c1;
-  if (d1 > 0.5) d1 -= 1.0; else if (d1 < -0.5) d1 += 1.0;
-  float comet1 = exp(-pow(d1 * (d1 > 0.0 ? 30.0 : 10.5), 2.0));
+  float comet = exp(-pow(d1 * (d1 > 0.0 ? 28.0 : 8.5), 2.0)) * smoothstep(0.85, 1.0, u_intro);
 
-  float d2 = v_progress - c2;
-  if (d2 > 0.5) d2 -= 1.0; else if (d2 < -0.5) d2 += 1.0;
-  float comet2 = exp(-pow(d2 * (d2 > 0.0 ? 30.0 : 10.5), 2.0)) * 0.72;
+  float leadGlow = exp(-pow((v_progress - ribbonFront) * 16.0, 2.0)) * (1.0 - smoothstep(0.76, 0.88, u_intro));
 
-  float comet = (comet1 + comet2) * smoothstep(0.85, 1.0, u_intro) * fadeScatter * envelope;
+  float intensity = 0.22 * center * taper * headBright * shimmer * fadeScatter * reveal;
+  vec3 goldCore = mix(u_ribbonColor, vec3(3.85, 3.15, 1.85), 0.55);
+  vec3 col = goldCore * intensity
+           + vec3(4.2, 3.5, 2.2) * (leadGlow * 0.42 + comet * 0.36) * center * fadeScatter * taper;
 
-  float intensity = 0.056 * center * shimmer * envelope * fadeScatter * reveal;
-  vec3 col = u_ribbonColor * depth * intensity
-           + u_ribbonColor * leadGlow * center * 0.18
-           + (u_ribbonColor * 0.22 + vec3(0.11, 0.08, 0.04)) * comet * center * depth;
-
-  fragColor = vec4(col, intensity + leadGlow * 0.08 + comet * center * 0.06);
+  fragColor = vec4(col, intensity);
 }
 `;
-
-/** 环绕迪士尼星愿城堡直冲顶星的小叮当仙尘魔法丝带 */
-function sceneRibbonCurves(styleId) {
-  const twists = styleId === 'carnival' ? 2.65 : 2.35;
-  const maxR = styleId === 'tangled' ? 5.15 : 4.65;
-  return [
-    {
-      samples: 420,
-      point: (t) => {
-        const r = lerp(maxR, 0.36, Math.pow(t, 0.84)) + 0.24 * Math.sin(t * Math.PI * 3.0);
-        const a = TAU * twists * t + 0.35;
-        return [r * Math.cos(a), lerp(1.05, 10.75, t), 0.20 + r * Math.sin(a)];
-      },
-      width: (t) => 0.22 * (0.35 + 0.65 * Math.sin(t * Math.PI)),
-    },
-    {
-      samples: 420,
-      point: (t) => {
-        const r = lerp(maxR * 0.94, 0.32, Math.pow(t, 0.84)) + 0.20 * Math.sin(t * Math.PI * 3.0);
-        const a = TAU * twists * t + Math.PI + 0.35;
-        return [r * Math.cos(a), lerp(1.25, 10.65, t), 0.20 + r * Math.sin(a)];
-      },
-      width: (t) => 0.17 * (0.35 + 0.65 * Math.sin(t * Math.PI)),
-    },
-  ];
-}
 
 export class RibbonMesh {
   constructor(initialTheme, initialSceneStyle = DEFAULT_SCENE_STYLE) {
     this.sceneStyle = resolveSceneStyle(initialSceneStyle).id;
-    this.geometry = this._buildGeometry(this.sceneStyle);
+    this.geometry = this._buildGeometry();
     this.uniforms = {
       u_time: { value: 0 },
       u_scatter: { value: 0 },
@@ -126,46 +90,39 @@ export class RibbonMesh {
 
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 2;
+    this.mesh.renderOrder = 3;
   }
 
   setSceneStyle(styleId) {
     const resolved = resolveSceneStyle(styleId).id;
     if (resolved === this.sceneStyle) return;
     this.sceneStyle = resolved;
-    const nextGeom = this._buildGeometry(resolved);
+    const nextGeom = this._buildGeometry();
     this.mesh.geometry = nextGeom;
     this.geometry.dispose();
     this.geometry = nextGeom;
   }
 
-  _buildGeometry(styleId) {
-    const curves = sceneRibbonCurves(styleId);
+  _buildGeometry() {
+    const samples = 360;
     const positions = [];
     const edges = [];
     const progresses = [];
     const indices = [];
 
-    for (const curve of curves) {
-      const offset = positions.length / 3;
-      const samples = curve.samples;
-      for (let i = 0; i < samples; i++) {
-        const t = i / (samples - 1);
-        const [x, y, z] = curve.point(t);
-        const w = curve.width(t);
-        const lenXZ = Math.max(0.001, Math.hypot(x, z));
-        const nx = x / lenXZ;
-        const nz = z / lenXZ;
-        for (const side of [-1, 1]) {
-          positions.push(x - side * w * 0.22 * nx, y + side * w, z - side * w * 0.22 * nz);
-          edges.push(side);
-          progresses.push(t);
-        }
+    for (let i = 0; i < samples; i++) {
+      const t = i / (samples - 1);
+      const [x, y, z] = disneyArcPoint(t);
+      const w = 0.055 + 0.145 * Math.sin(t * Math.PI) * (0.4 + 0.6 * t);
+      for (const side of [-1, 1]) {
+        positions.push(x, y + side * w, z);
+        edges.push(side);
+        progresses.push(t);
       }
-      for (let i = 0; i < samples - 1; i++) {
-        const b = offset + i * 2;
-        indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
-      }
+    }
+    for (let i = 0; i < samples - 1; i++) {
+      const b = i * 2;
+      indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
     }
 
     const geom = new THREE.BufferGeometry();

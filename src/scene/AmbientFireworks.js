@@ -7,8 +7,8 @@ import * as THREE from 'three';
  */
 
 const SHELL_COUNT = 14;
-const RAYS_PER_SHELL = 156;
-const TRAIL_STEPS = 9;
+const RAYS_PER_SHELL = 172;
+const TRAIL_STEPS = 10;
 const PARTICLES_PER_SHELL = RAYS_PER_SHELL * TRAIL_STEPS;
 const TOTAL_PARTICLES = SHELL_COUNT * PARTICLES_PER_SHELL;
 
@@ -101,7 +101,7 @@ void main() {
     if (willow > 0.5) {
       color = mix(color, vec3(3.6, 2.25, 0.82), smoothstep(0.45, 1.45, t) * 0.68);
     }
-    size = mix(0.26, 0.10, tail) * (0.58 + 0.50 * heat) * (0.85 + 0.35 * seed);
+    size = mix(0.21, 0.08, tail) * (0.58 + 0.50 * heat) * (0.85 + 0.35 * seed);
   }
 
   vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
@@ -251,35 +251,35 @@ export class AmbientFireworks {
     else this._forwardXZ.normalize();
     this._rightXZ.set(-this._forwardXZ.z, 0, this._forwardXZ.x);
 
-    // 紧贴迪士尼城堡背后形成华丽环抱礼花墙（告别遥远稀疏小点！）
-    const distBehind = 6.2 + Math.random() * 6.8;
+    // 紧贴纤长城堡双翼两侧盛放的华丽礼花花墙（左右对称簇拥，留出上方蓝色深空衬托金色流星大弧线与卡通烟花！）
+    const distBehind = 6.0 + Math.random() * 6.5;
     let sideOffset;
     let by;
     if (presetSlot === -3) {
-      sideOffset = -(8.4 + Math.random() * 2.2);
-      by = 7.4 + Math.random() * 2.0;
+      sideOffset = -(8.6 + Math.random() * 2.2);
+      by = 5.4 + Math.random() * 2.2;
     } else if (presetSlot === 3) {
-      sideOffset = 8.4 + Math.random() * 2.2;
-      by = 7.4 + Math.random() * 2.0;
+      sideOffset = 8.6 + Math.random() * 2.2;
+      by = 5.4 + Math.random() * 2.2;
     } else if (presetSlot === -2) {
-      sideOffset = -(5.4 + Math.random() * 2.4);
-      by = 9.4 + Math.random() * 2.2;
+      sideOffset = -(5.4 + Math.random() * 2.2);
+      by = 6.8 + Math.random() * 2.2;
     } else if (presetSlot === 2) {
-      sideOffset = 5.4 + Math.random() * 2.4;
-      by = 9.4 + Math.random() * 2.2;
+      sideOffset = 5.4 + Math.random() * 2.2;
+      by = 6.8 + Math.random() * 2.2;
     } else if (presetSlot === -1) {
-      sideOffset = -(2.4 + Math.random() * 2.0);
-      by = 11.4 + Math.random() * 1.8;
+      sideOffset = -(3.4 + Math.random() * 1.8);
+      by = 8.6 + Math.random() * 2.0;
     } else if (presetSlot === 1) {
-      sideOffset = 2.4 + Math.random() * 2.0;
-      by = 11.4 + Math.random() * 1.8;
+      sideOffset = 3.4 + Math.random() * 1.8;
+      by = 8.6 + Math.random() * 2.0;
     } else if (presetSlot === 0) {
-      sideOffset = (Math.random() - 0.5) * 2.8;
-      by = 12.2 + Math.random() * 1.6;
+      sideOffset = (Math.random() - 0.5) * 3.4;
+      by = 10.2 + Math.random() * 1.6;
     } else {
       const sign = Math.random() < 0.5 ? -1 : 1;
-      sideOffset = sign * (2.6 + Math.random() * 7.6);
-      by = 7.2 + Math.random() * 5.6;
+      sideOffset = sign * (3.2 + Math.random() * 7.2);
+      by = 5.2 + Math.random() * 4.8;
     }
 
     const bx = this._forwardXZ.x * distBehind + this._rightXZ.x * sideOffset;
