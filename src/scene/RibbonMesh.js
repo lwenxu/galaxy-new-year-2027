@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DEFAULT_SCENE_STYLE, resolveSceneStyle } from '../config/scenes.js';
-import { TAU, lerp, smooth } from './builders/common.js';
+import { TAU, lerp } from './builders/common.js';
 
 const RIBBON_VS = /* glsl */ `
 uniform float u_time;
@@ -54,8 +54,8 @@ void main() {
 
   float leadGlow = exp(-pow((v_progress - ribbonFront) * 18.0, 2.0)) * (1.0 - smoothstep(0.74, 0.86, u_intro));
 
-  float c1 = fract(u_time * 0.16);
-  float c2 = fract(u_time * 0.16 + 0.5);
+  float c1 = fract(u_time * 0.18);
+  float c2 = fract(u_time * 0.18 + 0.5);
   float d1 = v_progress - c1;
   if (d1 > 0.5) d1 -= 1.0; else if (d1 < -0.5) d1 += 1.0;
   float comet1 = exp(-pow(d1 * (d1 > 0.0 ? 30.0 : 10.5), 2.0));
@@ -66,86 +66,37 @@ void main() {
 
   float comet = (comet1 + comet2) * smoothstep(0.85, 1.0, u_intro) * fadeScatter * envelope;
 
-  float intensity = 0.052 * center * shimmer * envelope * fadeScatter * reveal;
+  float intensity = 0.056 * center * shimmer * envelope * fadeScatter * reveal;
   vec3 col = u_ribbonColor * depth * intensity
            + u_ribbonColor * leadGlow * center * 0.18
-           + (u_ribbonColor * 0.18 + vec3(0.09, 0.07, 0.04)) * comet * center * depth;
+           + (u_ribbonColor * 0.22 + vec3(0.11, 0.08, 0.04)) * comet * center * depth;
 
   fragColor = vec4(col, intensity + leadGlow * 0.08 + comet * center * 0.06);
 }
 `;
 
-/** 依据当前 3D 融合场景定制专属流光金绸路径 */
+/** 环绕迪士尼星愿城堡直冲顶星的小叮当仙尘魔法丝带 */
 function sceneRibbonCurves(styleId) {
-  if (styleId === 'castle') {
-    // 方案 B：城堡主尖塔双螺旋冲顶光带 + 天际气球飘带
-    return [
-      {
-        samples: 420,
-        point: (t) => {
-          const r = lerp(3.85, 0.42, Math.pow(t, 0.85)) + 0.25 * Math.sin(t * Math.PI * 2);
-          const a = TAU * 2.4 * t + 0.4;
-          return [r * Math.cos(a), lerp(2.2, 10.35, t), 1.15 + r * Math.sin(a)];
-        },
-        width: (t) => 0.24 * (0.35 + 0.65 * Math.sin(t * Math.PI)),
-      },
-      {
-        samples: 420,
-        point: (t) => {
-          const r = lerp(3.65, 0.36, Math.pow(t, 0.85)) + 0.22 * Math.sin(t * Math.PI * 2);
-          const a = TAU * 2.4 * t + Math.PI + 0.4;
-          return [r * Math.cos(a), lerp(2.4, 10.25, t), 1.15 + r * Math.sin(a)];
-        },
-        width: (t) => 0.18 * (0.35 + 0.65 * Math.sin(t * Math.PI)),
-      },
-    ];
-  }
-
-  if (styleId === 'temple') {
-    // 方案 C：环绕天坛祈年殿三重蓝瓦的双道盛世祥云金绸
-    return [
-      {
-        samples: 420,
-        point: (t) => {
-          const r = lerp(5.75, 3.35, t) + 0.45 * Math.sin(t * Math.PI * 3.0);
-          const a = 0.35 + t * Math.PI * 1.48;
-          const y = lerp(4.05, 7.85, t) + 0.50 * Math.sin(t * Math.PI * 2.5);
-          return [r * Math.cos(a), y, r * Math.sin(a)];
-        },
-        width: (t) => 0.26 * (0.3 + 0.7 * Math.sin(t * Math.PI)),
-      },
-      {
-        samples: 420,
-        point: (t) => {
-          const r = lerp(5.75, 3.35, t) + 0.45 * Math.sin(t * Math.PI * 3.0);
-          const a = Math.PI + 0.35 + t * Math.PI * 1.48;
-          const y = lerp(4.05, 7.85, t) + 0.50 * Math.sin(t * Math.PI * 2.5);
-          return [r * Math.cos(a), y, r * Math.sin(a)];
-        },
-        width: (t) => 0.26 * (0.3 + 0.7 * Math.sin(t * Math.PI)),
-      },
-    ];
-  }
-
-  // 方案 A（默认 bridge）：左右双盛唐飞檐琼楼盘旋金绸（保留中景蝶舞星流的轻盈通透感）
+  const twists = styleId === 'carnival' ? 2.65 : 2.35;
+  const maxR = styleId === 'tangled' ? 5.15 : 4.65;
   return [
     {
-      samples: 360,
+      samples: 420,
       point: (t) => {
-        const r = lerp(3.45, 0.95, t);
-        const a = TAU * 2.0 * t + 0.5;
-        return [8.25 + r * Math.cos(a), lerp(1.5, 9.2, t), 1.25 + r * Math.sin(a)];
+        const r = lerp(maxR, 0.36, Math.pow(t, 0.84)) + 0.24 * Math.sin(t * Math.PI * 3.0);
+        const a = TAU * twists * t + 0.35;
+        return [r * Math.cos(a), lerp(1.05, 10.75, t), 0.20 + r * Math.sin(a)];
       },
-      width: (t) => 0.20 * (0.3 + 0.7 * Math.sin(t * Math.PI)),
+      width: (t) => 0.22 * (0.35 + 0.65 * Math.sin(t * Math.PI)),
     },
     {
-      samples: 360,
+      samples: 420,
       point: (t) => {
-        const r = lerp(3.45, 0.95, t);
-        const a = -TAU * 2.0 * t + Math.PI - 0.5;
-        return [-8.25 + r * Math.cos(a), lerp(1.5, 9.2, t), 1.25 + r * Math.sin(a)];
+        const r = lerp(maxR * 0.94, 0.32, Math.pow(t, 0.84)) + 0.20 * Math.sin(t * Math.PI * 3.0);
+        const a = TAU * twists * t + Math.PI + 0.35;
+        return [r * Math.cos(a), lerp(1.25, 10.65, t), 0.20 + r * Math.sin(a)];
       },
-      width: (t) => 0.20 * (0.3 + 0.7 * Math.sin(t * Math.PI)),
+      width: (t) => 0.17 * (0.35 + 0.65 * Math.sin(t * Math.PI)),
     },
   ];
 }

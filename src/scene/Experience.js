@@ -7,6 +7,8 @@ import { SceneDiorama } from './diorama/SceneDiorama.js';
 import { SparkBurst } from './SparkBurst.js';
 import { ShootingStar } from './ShootingStar.js';
 import { AmbientFireworks } from './AmbientFireworks.js';
+import { SkyLanterns } from './SkyLanterns.js';
+import { CartoonFireworks } from './CartoonFireworks.js';
 import { PhotoWall } from './PhotoWall.js';
 import { PhotoFireworks } from './PhotoFireworks.js';
 import { canvasPoint, isLandscapeRotated } from '../ui/MobileLandscape.js';
@@ -235,6 +237,11 @@ export class Experience {
     this.sparkBurst = new SparkBurst();
     this.shootingStars = [1.5, 4, 6.5].map((delay) => new ShootingStar(delay));
     this.ambientFireworks = new AmbientFireworks();
+    this.ambientFireworks.setPace(this.sceneStyle?.fireworkPace ?? 1.0);
+    this.skyLanterns = new SkyLanterns(this.targetTheme);
+    this.skyLanterns.setDensity(this.sceneStyle?.lanternDensity ?? 1.0);
+    this.cartoonFireworks = new CartoonFireworks();
+    this.cartoonFireworks.setPace(this.sceneStyle?.cartoonPace ?? 1.0);
     this.photoWall = new PhotoWall(this.renderer);
     this.photoFireworks = new PhotoFireworks((playing, failed, completion) => {
       if (completion) {
@@ -249,7 +256,9 @@ export class Experience {
     this.scene.add(this.sceneDiorama.group);
     this.scene.add(this.treeParticles.group);
     this.scene.add(this.ribbonMesh.mesh);
+    this.scene.add(this.skyLanterns.points);
     this.scene.add(this.ambientFireworks.points);
+    this.scene.add(this.cartoonFireworks.points);
     this.scene.add(this.sparkBurst.points);
     this.scene.add(...this.shootingStars.map((star) => star.mesh));
     this.photoScene.add(this.treeParticles.starDepthPoints);
@@ -380,6 +389,9 @@ export class Experience {
     const count = this.treeParticles.rebuild(scale, preset.sizeBoost, this.sceneStyleId);
     this.ribbonMesh.setSceneStyle(this.sceneStyleId);
     this.sceneDiorama?.setSceneStyle(this.sceneStyleId);
+    this.skyLanterns?.setDensity(nextStyle.lanternDensity);
+    this.ambientFireworks?.setPace(nextStyle.fireworkPace);
+    this.cartoonFireworks?.setPace(nextStyle.cartoonPace);
     const ms = Math.round(performance.now() - t0);
 
     // 切换场景时优雅回到正景黄金机位，确保新主体第一眼构图完整
@@ -395,6 +407,7 @@ export class Experience {
       this.sparkBurst.trigger(this._crownVec, this.targetTheme.sparkColors);
       this.treeParticles.triggerPulse(this._crownVec);
       this.ambientFireworks?.triggerSceneSwitchSalvo();
+      this.cartoonFireworks?.triggerSceneSwitchSalvo();
     }
 
     this.onStatus({
@@ -479,6 +492,15 @@ export class Experience {
     this.treeParticles.update(dt, this.elapsed, pixelScale, this.scatterFactor, this.introProgress, countdown, restore);
     this.ribbonMesh.update(this.elapsed, ornamentScatter, this.lerpState.ribbonColor, this.introProgress);
     this.sceneDiorama?.update(this.elapsed, this.scatterFactor, this.introProgress, countdown, restore);
+    this.skyLanterns?.update(
+      this.elapsed,
+      pixelScale,
+      this.introProgress,
+      this.scatterFactor,
+      countdown,
+      restore,
+      this.mode === 'FOCUS' || this.photoFireworks.playing
+    );
   }
 
   resolvePhotoAtNDC(ndcX, ndcY, padding = 0) {
@@ -599,6 +621,9 @@ export class Experience {
   triggerSparkAtClient(clientX, clientY) {
     this._setPointerNDC(clientX, clientY);
     this.triggerSparkAtNDC(this._ndc.x, this._ndc.y);
+    if (this.mode === 'TREE' && this.introProgress >= 0.72 && !this.photoFireworks.playing) {
+      this.cartoonFireworks?.launchNow(this.camera);
+    }
   }
 
   _setPointerNDC(clientX, clientY) {
@@ -761,6 +786,7 @@ export class Experience {
       this.treeParticles.update(0, this.elapsed, pixelScale, 0, 1);
       this.ribbonMesh.update(this.elapsed, 0, this.lerpState.ribbonColor, 1);
       this.sceneDiorama?.update(this.elapsed, 0, 1, -1, 0);
+      this.skyLanterns?.update(this.elapsed, pixelScale, 1, 0, -1, 0, false);
       this._updateCamera(false);
       this._renderFrame(false);
 
@@ -858,6 +884,7 @@ export class Experience {
       this.lerpState.skyGlow
     );
     this.sceneDiorama?.setLerpedTheme(this.lerpState.palette);
+    this.skyLanterns?.setLerpedTheme(this.lerpState.palette);
 
     const cu = this.compositeMat.uniforms;
     cu.u_skyBase.value.copy(this.lerpState.skyBase);
@@ -933,6 +960,8 @@ export class Experience {
     this.treeParticles.setTreeVisible(!hideTree);
     this.ribbonMesh.mesh.visible = !hideTree;
     this.sceneDiorama?.setVisible(!hideTree);
+    if (this.skyLanterns) this.skyLanterns.points.visible = !hideTree;
+    if (this.cartoonFireworks) this.cartoonFireworks.points.visible = !hideTree;
 
     this.renderer.setRenderTarget(this.mainTarget);
     this.renderer.setClearColor(0x000000, 1);
@@ -1087,11 +1116,12 @@ export class Experience {
         this.introElapsed += dt;
         this.introProgress = Math.min(1, this.introElapsed / this.introDuration);
 
-        if (!this.introStarBurstDone && this.introProgress >= 0.74) {
+        if (!this.introStarBurstDone && this.introProgress >= 0.70) {
           this.introStarBurstDone = true;
           this.sparkBurst.trigger(this._crownVec, this.targetTheme.sparkColors);
           this.treeParticles.triggerPulse(this._crownVec);
           this.ambientFireworks?.triggerWelcomeSalvo();
+          this.cartoonFireworks?.triggerWelcomeSalvo();
         }
         if (!this.introUiRevealed && this.introProgress >= 0.72) {
           this.introUiRevealed = true;
@@ -1130,6 +1160,7 @@ export class Experience {
       this.compositeMat.uniforms.u_time.value = this.elapsed;
       this._updateTree(dt, pixelScale);
       this.sparkBurst.update(dt, pixelScale);
+      const suppressShow = this.mode === 'FOCUS' || this.photoFireworks.playing || this.countdownElapsed !== null;
       this.ambientFireworks?.update(
         dt,
         this.elapsed,
@@ -1137,7 +1168,15 @@ export class Experience {
         pixelScale,
         this.introProgress,
         this.targetTheme.sparkColors,
-        this.mode === 'FOCUS' || this.photoFireworks.playing
+        suppressShow
+      );
+      this.cartoonFireworks?.update(
+        dt,
+        this.elapsed,
+        this.camera,
+        pixelScale,
+        this.introProgress,
+        suppressShow
       );
       for (const star of this.shootingStars) {
         star.update(dt, this.camera, this.introProgress, this.lerpState.ribbonColor);
@@ -1192,7 +1231,9 @@ export class Experience {
     this.treeParticles.dispose();
     this.ribbonMesh.dispose();
     this.sceneDiorama?.dispose();
+    this.skyLanterns?.dispose();
     this.ambientFireworks?.dispose();
+    this.cartoonFireworks?.dispose();
     this.sparkBurst.dispose();
     for (const star of this.shootingStars) star.dispose();
     this.photoWall.dispose();

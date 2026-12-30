@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import { DEFAULT_SCENE_STYLE, resolveSceneStyle } from '../config/scenes.js';
 import { TAU, clamp, smooth, RNG } from './builders/common.js';
-import { buildBridgeScene } from './builders/bridgeBuilder.js';
-import { buildCastleScene } from './builders/castleBuilder.js';
-import { buildTempleScene } from './builders/templeBuilder.js';
+import { buildDisneyCastleScene } from './builders/disneyCastleBuilder.js';
 
 const LANTERN_BOTTOM = 2.45;
 const LANTERN_TOP = 8.05;
@@ -469,14 +467,12 @@ void main() {
     gl_PointSize = mix(gl_PointSize, digitSize, digitLight);
     v_rippleBoost *= 1.0 - digitLight;
   }
-    // 当深绒暗核与金丝线雕可见时，建筑表面粒子呈现璀璨钻石微光（保留双龙/骏马/繁花/宫灯满亮度表现！）
+    // 纯粒子星愿城堡全亮度闪耀（仅微调喷泉与柔光核避免过曝）
     float dioramaMix = (1.0 - smoothstep(0.0, 0.35, morph)) * (1.0 - digitAmount);
-    if ((kind == 1 || kind == 2 || kind == 3 || kind == 8) && animType == 0) {
-      col *= mix(1.0, 0.56, dioramaMix);
-    } else if (animType == 1 || animType == 10) {
-      col *= mix(1.0, 0.52, dioramaMix);
+    if (animType == 1 || animType == 10) {
+      col *= mix(1.0, 0.68, dioramaMix);
     } else if (kind == 6) {
-      col *= mix(1.0, 0.24, dioramaMix);
+      col *= mix(1.0, 0.55, dioramaMix);
     }
 
   v_color = col;
@@ -885,8 +881,8 @@ export class TreeParticles {
     this.points.frustumCulled = false;
     this.points.renderOrder = 3;
 
-    // 独立八芒迎新晨星网格（随场景自动对位城堡主塔尖 / 天坛宝顶 / 星桥高空）
-    const starZ = this.sceneStyle === 'castle' ? 1.2 : 0;
+    // 独立八芒迎新星愿晨星（精准对位迪士尼城堡中央最高尖塔顶）
+    const starZ = 0.30;
     this.starGeometry = new THREE.BufferGeometry();
     this.starGeometry.setAttribute('position', new THREE.Float32BufferAttribute([0, styleCfg.starHeight, starZ], 3));
     this.starUniforms = {
@@ -991,21 +987,13 @@ export class TreeParticles {
     this.bigSnowUniforms.u_skySpriteMode.value = cfg.skySpriteMode;
 
     const starPosAttr = this.starGeometry.getAttribute('position');
-    const starZ = cfg.id === 'castle' ? 1.2 : 0;
-    starPosAttr.setXYZ(0, 0, cfg.starHeight, starZ);
+    starPosAttr.setXYZ(0, 0, cfg.starHeight, 0.30);
     starPosAttr.needsUpdate = true;
   }
 
   rebuild(qualityScale, sizeBoost = 1.14, sceneStyle = this.sceneStyle) {
     this._applySceneMeta(sceneStyle);
-    let data;
-    if (this.sceneStyle === 'castle') {
-      data = buildCastleScene(qualityScale);
-    } else if (this.sceneStyle === 'temple') {
-      data = buildTempleScene(qualityScale);
-    } else {
-      data = buildBridgeScene(qualityScale);
-    }
+    const data = buildDisneyCastleScene(qualityScale, this.sceneStyle);
 
     this.particleCount = data.positions.length / 3 + 1;
     this.uniforms.u_densityNormalizer.value = clamp(Math.pow(0.75 / qualityScale, 0.55), 0.75, 2.15);

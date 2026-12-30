@@ -228,6 +228,45 @@ void main() {
 }
 `;
 
+// 静默深空深度遮挡体着色器（仅写入深度缓冲，消除纯粒子城堡的透视重影并衬托后方烟花剪影，绝不显露任何多边形建模！）
+const DEPTH_MASK_FS = /* glsl */ `
+uniform float u_time;
+uniform float u_intro;
+uniform float u_scatter;
+uniform float u_countdown;
+uniform float u_countdownRestore;
+
+in vec3 vWorldPos;
+in vec3 vColor;
+
+out vec4 fragColor;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+void main() {
+  float h = clamp((vWorldPos.y - 0.05) / 10.6, 0.0, 1.0);
+  float front = smoothstep(0.08, 0.80, u_intro);
+  float appear = smoothstep(h - 0.09, h + 0.05, front * 1.12);
+  float scatterVis = 1.0 - smoothstep(0.02, 0.32, u_scatter);
+  float countdownVis = u_countdown >= 0.0
+    ? 1.0 - smoothstep(0.0, 0.38, u_countdown) * (1.0 - u_countdownRestore)
+    : 1.0;
+  float vis = appear * scatterVis * countdownVis;
+  if (vis < 0.04) discard;
+  if (vis < 0.98) {
+    float n = hash21(floor(gl_FragCoord.xy * 0.5) + floor(u_time * 8.0));
+    if (n > vis) discard;
+  }
+  // 极深邃夜蓝微晕（融入夜空，完全看不出任何实体几何感，仅提供纯净 3D 遮挡！）
+  vec3 tint = mix(vec3(0.014, 0.012, 0.028), vec3(0.008, 0.014, 0.036), h);
+  fragColor = vec4(tint, 1.0);
+}
+`;
+
 // 半透明宝石琉璃膜（前景莲花瓣 / 彩色热气球彩囊 / 双龙赤金仙带 / 瑞鹤玉白光翼）
 const GLASS_FS = /* glsl */ `
 uniform float u_time;
@@ -501,7 +540,7 @@ void main() {
     col += vec3(0.46, 0.62, 1.18) * castleR * 0.44 * wetSpec;
     col += vec3(1.05, 0.52, 0.76) * wheelR * 0.44 * wetSpec;
     col += vec3(1.28, 0.84, 0.30) * caroR * 0.52 * wetSpec;
-  } else {
+  } else if (u_groundMode < 2.5) {
     // ===== 方案 C：天坛祈年盛典 · 纤细优雅的皇家金蓝星河旋流（丝滑细腻、深邃星夜衬底！） =====
     float r = length(xz);
     float ang = atan(xz.y, xz.x);
@@ -527,6 +566,33 @@ void main() {
     // 正前汉白玉神道温暖金毯反光
     float road = exp(-pow(xz.x / 1.48, 2.0)) * smoothstep(-6.6, -8.8, xz.y) * (1.0 - smoothstep(-13.8, -17.0, xz.y));
     col += vec3(1.18, 0.84, 0.32) * road * (0.28 + 0.32 * fineMist);
+  } else {
+    // ===== 迪士尼星愿城堡 · 摄影级暗夜护城镜湖（丝绒墨蓝波光倒映城堡金光、蓝塔、烟花与暖金孔明灯！） =====
+    float fbm = waterFbm(xz * 1.22, u_time * 0.85);
+    float microSpec = pow(smoothstep(0.40, 0.85, fbm), 2.3);
+    float glint = pow(smoothstep(0.64, 0.93, waterFbm(xz * 2.8 + vec2(4.2, 1.9), u_time * 1.25)), 3.2);
+    float warp = (fbm - 0.5) * 1.45;
+
+    // 深丝绒皇家夜蓝镜湖底色
+    col = vec3(0.008, 0.014, 0.042) * (0.65 + 0.55 * fbm);
+
+    // 1. 城堡暖金主城门与迎宾桥在水面的炽暖碎金垂向倒影
+    float gateCol = exp(-pow((xz.x + warp * 0.35) / 1.85, 2.0)) * exp(-pow((xz.y + 4.4) / 4.2, 2.0));
+    col += vec3(1.25, 0.72, 0.22) * gateCol * (0.20 + 1.45 * microSpec + 1.25 * glint);
+
+    // 2. 城堡蓝宝石与玫瑰金双翼尖塔在水面的华彩波光倒影
+    float spireBand = exp(-pow((xz.x + warp * 0.5) / 5.4, 2.0)) * exp(-pow((xz.y + 3.8) / 4.8, 2.0));
+    col += vec3(0.30, 0.62, 1.48) * spireBand * (0.14 + 0.92 * microSpec);
+    col += vec3(1.08, 0.42, 0.78) * spireBand * exp(-pow((xz.y + 5.6) / 3.6, 2.0)) * (0.12 + 0.78 * microSpec);
+
+    // 3. 两侧天灯海与烟花在辽阔湖面的暖琥珀星光倒影
+    float sideLanterns = (exp(-pow((xz.x - 6.8 + warp * 0.6) / 3.8, 2.0)) + exp(-pow((xz.x + 6.8 + warp * 0.6) / 3.8, 2.0)))
+                       * exp(-pow((xz.y + 2.6) / 5.5, 2.0));
+    col += vec3(1.28, 0.68, 0.16) * sideLanterns * (0.14 + 1.15 * microSpec + 0.95 * glint);
+
+    // 4. 城堡前护城河双喷泉水花涟漪微芒
+    float fSplash = exp(-length(xz - vec2(2.85, -2.35)) * 0.72) + exp(-length(xz - vec2(-2.85, -2.35)) * 0.72);
+    col += vec3(0.85, 1.38, 1.95) * fSplash * (0.24 + 0.85 * microSpec);
   }
 
   fragColor = vec4(col * outerFade * floorVis, outerFade * floorVis);
@@ -606,6 +672,17 @@ export function createDioramaMaterials(initialTheme) {
     u_palette: { value: paletteUniform },
   };
 
+  const depthMask = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms: sharedUniforms,
+    vertexShader: CORE_VS,
+    fragmentShader: DEPTH_MASK_FS,
+    transparent: false,
+    depthTest: true,
+    depthWrite: true,
+    side: THREE.DoubleSide,
+  });
+
   const solidArch = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     uniforms: { ...sharedUniforms, u_opacityScale: { value: 1.0 } },
@@ -668,12 +745,14 @@ export function createDioramaMaterials(initialTheme) {
   return {
     sharedUniforms,
     groundUniforms,
+    depthMask,
     solidArch,
     filigreeLine,
     glowGlass,
     ground,
     fountainArc,
     dispose() {
+      depthMask.dispose();
       solidArch.dispose();
       filigreeLine.dispose();
       glowGlass.dispose();

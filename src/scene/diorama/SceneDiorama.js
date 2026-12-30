@@ -1,14 +1,11 @@
 import * as THREE from 'three';
 import { DEFAULT_SCENE_STYLE, resolveSceneStyle } from '../../config/scenes.js';
 import { createDioramaMaterials } from './materials.js';
-import { createBridgeDiorama } from './bridgeDiorama.js';
-import { createCastleDiorama } from './castleDiorama.js';
-import { createTempleDiorama } from './templeDiorama.js';
+import { createDisneyDiorama } from './disneyDiorama.js';
 
 /**
- * 3 大融合盛景实景流光模型管理器：
- * 按需切换与缓存/重建对应 3D 实景模型，并驱动摩天轮、旋转木马、热气球、金蝶、双龙、瑞鹤、
- * 打铁花与水面倒影的实时 GPU/变换动画。
+ * 迪士尼星愿城堡 · 静默夜空遮挡核与镜湖水瀑管理器
+ * 彻底零塑料建模感：负责内部夜空剪影遮挡（防粒子透视重影并凸显后方大烟花）与镜湖水面反光。
  */
 export class SceneDiorama {
   constructor(initialTheme, initialStyle = DEFAULT_SCENE_STYLE) {
@@ -30,14 +27,7 @@ export class SceneDiorama {
     }
 
     this.sceneStyle = cfg.id;
-    if (cfg.id === 'castle') {
-      this.activeDiorama = createCastleDiorama(this.materials);
-    } else if (cfg.id === 'temple') {
-      this.activeDiorama = createTempleDiorama(this.materials);
-    } else {
-      this.activeDiorama = createBridgeDiorama(this.materials);
-    }
-
+    this.activeDiorama = createDisneyDiorama(this.materials, cfg.id);
     this.materials.groundUniforms.u_groundMode.value = this.activeDiorama.groundMode;
     this.group.add(this.activeDiorama.group);
   }

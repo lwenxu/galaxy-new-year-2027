@@ -8,7 +8,7 @@ import { PhotoStore } from './storage/PhotoStore.js';
 import { readTreeShare, treeShareUrl } from './storage/TreeShare.js';
 import { DEFAULT_SCENE_STYLE, SCENE_STYLES } from './config/scenes.js';
 
-const SCENE_STYLE_STORAGE_KEY = 'galaxy_ny2027_scene_style';
+const SCENE_STYLE_STORAGE_KEY = 'galaxy_ny2027_disney_style_v3';
 const canvas = document.getElementById('scene');
 const errorOverlay = document.getElementById('webgl-error');
 const errorTitle = document.getElementById('webgl-error-title');
