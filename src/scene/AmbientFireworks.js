@@ -7,8 +7,8 @@ import * as THREE from 'three';
  */
 
 const SHELL_COUNT = 8;
-const RAYS_PER_SHELL = 124;
-const TRAIL_STEPS = 4;
+const RAYS_PER_SHELL = 132;
+const TRAIL_STEPS = 7;
 const PARTICLES_PER_SHELL = RAYS_PER_SHELL * TRAIL_STEPS;
 const TOTAL_PARTICLES = SHELL_COUNT * PARTICLES_PER_SHELL;
 
@@ -74,7 +74,7 @@ void main() {
     size = mix(0.28, 0.12, seed);
   } else {
     float burstAge = age - ${LAUNCH_TIME.toFixed(2)};
-    float lag = tail * mix(0.16, 0.28, willow);
+    float lag = tail * mix(0.24, 0.38, willow);
     float t = burstAge - lag;
     if (t <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -160,12 +160,13 @@ export class AmbientFireworks {
       fragmentShader: FIREWORK_FS,
       transparent: true,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       blending: THREE.AdditiveBlending,
     });
 
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.frustumCulled = false;
+    this.points.renderOrder = 2;
 
     this._cooldown = 0.65;
     this._salvoPending = 0;
@@ -221,13 +222,13 @@ export class AmbientFireworks {
   }
 
   triggerWelcomeSalvo() {
-    this._salvoPending = 5;
+    this._salvoPending = 6;
     this._salvoTimer = 0.04;
     this._salvoIndex = 0;
   }
 
   triggerSceneSwitchSalvo() {
-    this._salvoPending = 4;
+    this._salvoPending = 5;
     this._salvoTimer = 0.02;
     this._salvoIndex = 0;
   }
@@ -311,10 +312,10 @@ export class AmbientFireworks {
     this._cooldown -= dt;
     if (this._cooldown <= 0) {
       this._launch(camera, themeSparkColors);
-      if (Math.random() < 0.45) {
+      if (Math.random() < 0.65) {
         this._launch(camera, themeSparkColors);
       }
-      this._cooldown = 1.85 + Math.random() * 1.95;
+      this._cooldown = 1.15 + Math.random() * 1.25;
     }
   }
 

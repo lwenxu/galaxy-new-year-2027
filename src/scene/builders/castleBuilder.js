@@ -515,15 +515,15 @@ export function buildCastleScene(qualityScale) {
   // 5. 夜空飘浮的 9 盏繁复金丝花纹热气球（40,000 基础粒子，animType = 9）
   // =========================================================================
   const balloonSpecs = [
-    { x: 12.6, y: 11.1, z: -0.2, s: 1.16, col: [4.05, 3.05, 1.35], trim: GOLD_BRIGHT }, // 左上大金气球（避开左上角标题）
-    { x: 5.2, y: 11.5, z: 2.2, s: 0.90, col: [3.95, 1.25, 1.08], trim: GOLD_BRIGHT }, // 城堡左上暖红气球
-    { x: 12.8, y: 7.2, z: 1.2, s: 0.78, col: [3.05, 1.65, 4.35], trim: GOLD_BRIGHT }, // 左中紫气球
-    { x: -9.4, y: 9.8, z: -0.5, s: 1.24, col: [4.05, 1.72, 2.42], trim: GOLD_BRIGHT }, // 右上粉金大气球
-    { x: -6.8, y: 11.1, z: 2.2, s: 0.86, col: [1.45, 2.75, 4.45], trim: GOLD_BRIGHT }, // 右上宝石蓝气球
-    { x: -11.6, y: 7.4, z: 1.1, s: 0.88, col: [1.25, 3.65, 3.05], trim: GOLD_BRIGHT }, // 右中翡翠青气球
-    { x: -7.5, y: 8.2, z: 2.6, s: 0.74, col: [3.05, 1.68, 4.35], trim: GOLD_BRIGHT }, // 右后紫气球
-    { x: 4.5, y: 11.1, z: 4.6, s: 0.76, col: [1.35, 3.55, 4.25], trim: GOLD_BRIGHT }, // 后景左远气球
-    { x: -4.4, y: 10.9, z: 4.8, s: 0.78, col: [4.05, 2.95, 1.45], trim: ROSE_GOLD }, // 后景右远气球
+    { x: 13.0, y: 8.6, z: -0.2, s: 1.15, col: [4.05, 3.05, 1.35], trim: GOLD_BRIGHT },
+    { x: 4.8, y: 11.4, z: 2.0, s: 0.92, col: [3.95, 1.25, 1.08], trim: GOLD_BRIGHT },
+    { x: 12.6, y: 5.5, z: 1.2, s: 0.76, col: [3.05, 1.65, 4.35], trim: GOLD_BRIGHT },
+    { x: -9.4, y: 9.9, z: -0.4, s: 1.28, col: [4.05, 1.72, 2.42], trim: GOLD_BRIGHT },
+    { x: -6.7, y: 11.2, z: 2.2, s: 0.88, col: [1.45, 2.75, 4.45], trim: GOLD_BRIGHT },
+    { x: -11.6, y: 7.4, z: 1.1, s: 0.90, col: [1.25, 3.65, 3.05], trim: GOLD_BRIGHT },
+    { x: -7.5, y: 8.2, z: 2.6, s: 0.76, col: [3.05, 1.68, 4.35], trim: GOLD_BRIGHT },
+    { x: 3.4, y: 10.6, z: 4.8, s: 0.76, col: [1.35, 3.55, 4.25], trim: GOLD_BRIGHT },
+    { x: -4.4, y: 10.7, z: 5.0, s: 0.80, col: [4.05, 2.95, 1.45], trim: ROSE_GOLD },
   ];
 
   balloonSpecs.forEach((b, bi) => {

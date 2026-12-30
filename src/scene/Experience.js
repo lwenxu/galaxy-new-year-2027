@@ -3,6 +3,7 @@ import { THEMES, QUALITY_PRESETS } from '../config/themes.js';
 import { DEFAULT_SCENE_STYLE, resolveSceneStyle } from '../config/scenes.js';
 import { TreeParticles } from './TreeParticles.js';
 import { RibbonMesh } from './RibbonMesh.js';
+import { SceneDiorama } from './diorama/SceneDiorama.js';
 import { SparkBurst } from './SparkBurst.js';
 import { ShootingStar } from './ShootingStar.js';
 import { AmbientFireworks } from './AmbientFireworks.js';
@@ -230,6 +231,7 @@ export class Experience {
 
     this.treeParticles = new TreeParticles(this.targetTheme, this.sceneStyleId);
     this.ribbonMesh = new RibbonMesh(this.targetTheme, this.sceneStyleId);
+    this.sceneDiorama = new SceneDiorama(this.targetTheme, this.sceneStyleId);
     this.sparkBurst = new SparkBurst();
     this.shootingStars = [1.5, 4, 6.5].map((delay) => new ShootingStar(delay));
     this.ambientFireworks = new AmbientFireworks();
@@ -244,6 +246,7 @@ export class Experience {
       this.onPhotoFireworksChange(playing, failed);
     }, undefined, this.playFireworksWithoutPhotos, this.onFireworkSound);
 
+    this.scene.add(this.sceneDiorama.group);
     this.scene.add(this.treeParticles.group);
     this.scene.add(this.ribbonMesh.mesh);
     this.scene.add(this.ambientFireworks.points);
@@ -307,14 +310,14 @@ export class Experience {
     this.bloomReady = false;
   }
 
-  _makeRenderTarget(w, h, useHalf) {
+  _makeRenderTarget(w, h, useHalf, depthBuffer = false) {
     return new THREE.WebGLRenderTarget(w, h, {
       type: useHalf ? THREE.HalfFloatType : THREE.UnsignedByteType,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       wrapS: THREE.ClampToEdgeWrapping,
       wrapT: THREE.ClampToEdgeWrapping,
-      depthBuffer: false,
+      depthBuffer,
       stencilBuffer: false,
     });
   }
@@ -329,9 +332,9 @@ export class Experience {
       this.renderer.capabilities.isWebGL2 &&
       Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 
-    this.mainTarget = this._makeRenderTarget(w, h, supportsHalf);
-    this.bloomA = this._makeRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), supportsHalf);
-    this.bloomB = this._makeRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), supportsHalf);
+    this.mainTarget = this._makeRenderTarget(w, h, supportsHalf, true);
+    this.bloomA = this._makeRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), supportsHalf, false);
+    this.bloomB = this._makeRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), supportsHalf, false);
     this.bloomReady = true;
   }
 
@@ -376,6 +379,7 @@ export class Experience {
     const t0 = performance.now();
     const count = this.treeParticles.rebuild(scale, preset.sizeBoost, this.sceneStyleId);
     this.ribbonMesh.setSceneStyle(this.sceneStyleId);
+    this.sceneDiorama?.setSceneStyle(this.sceneStyleId);
     const ms = Math.round(performance.now() - t0);
 
     // 切换场景时优雅回到正景黄金机位，确保新主体第一眼构图完整
@@ -474,6 +478,7 @@ export class Experience {
     const ornamentScatter = Math.max(this.scatterFactor, clamp(countdown / 0.65, 0, 1) * (1 - restore));
     this.treeParticles.update(dt, this.elapsed, pixelScale, this.scatterFactor, this.introProgress, countdown, restore);
     this.ribbonMesh.update(this.elapsed, ornamentScatter, this.lerpState.ribbonColor, this.introProgress);
+    this.sceneDiorama?.update(this.elapsed, this.scatterFactor, this.introProgress, countdown, restore);
   }
 
   resolvePhotoAtNDC(ndcX, ndcY, padding = 0) {
@@ -755,6 +760,7 @@ export class Experience {
       this.photoWall.setVisible(false);
       this.treeParticles.update(0, this.elapsed, pixelScale, 0, 1);
       this.ribbonMesh.update(this.elapsed, 0, this.lerpState.ribbonColor, 1);
+      this.sceneDiorama?.update(this.elapsed, 0, 1, -1, 0);
       this._updateCamera(false);
       this._renderFrame(false);
 
@@ -851,6 +857,7 @@ export class Experience {
       this.lerpState.starCore,
       this.lerpState.skyGlow
     );
+    this.sceneDiorama?.setLerpedTheme(this.lerpState.palette);
 
     const cu = this.compositeMat.uniforms;
     cu.u_skyBase.value.copy(this.lerpState.skyBase);
@@ -925,10 +932,11 @@ export class Experience {
     const hideTree = drawPhotoFireworks && this.photoFireworks.hasPhotos && !this.fireworkCountdown;
     this.treeParticles.setTreeVisible(!hideTree);
     this.ribbonMesh.mesh.visible = !hideTree;
+    this.sceneDiorama?.setVisible(!hideTree);
 
     this.renderer.setRenderTarget(this.mainTarget);
     this.renderer.setClearColor(0x000000, 1);
-    this.renderer.clear(true, false, false);
+    this.renderer.clear(true, true, false);
     this.renderer.render(this.scene, this.camera);
 
     if (this.bloomReady) {
@@ -1183,6 +1191,7 @@ export class Experience {
     this.quadMesh.geometry.dispose();
     this.treeParticles.dispose();
     this.ribbonMesh.dispose();
+    this.sceneDiorama?.dispose();
     this.ambientFireworks?.dispose();
     this.sparkBurst.dispose();
     for (const star of this.shootingStars) star.dispose();

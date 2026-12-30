@@ -466,6 +466,16 @@ void main() {
     gl_PointSize = mix(gl_PointSize, digitSize, digitLight);
     v_rippleBoost *= 1.0 - digitLight;
   }
+    // 当实景流光建筑可见时，让建筑表面与喷泉粒子化作精致钻石星尘高光（绝不堆叠发白遮盖雕刻细节），星云/倒计时瞬间满亮度爆发！
+    float dioramaMix = (1.0 - smoothstep(0.0, 0.35, morph)) * (1.0 - digitAmount);
+    if ((kind == 1 || kind == 2 || kind == 3 || kind == 8) && animType == 0) {
+      col *= mix(1.0, 0.42, dioramaMix);
+    } else if (animType == 1 || animType == 10) {
+      col *= mix(1.0, 0.48, dioramaMix);
+    } else if (kind == 6) {
+      col *= mix(1.0, 0.28, dioramaMix);
+    }
+
   v_color = col;
   v_phase = aPhase;
   v_speed = aSpeed;
@@ -828,12 +838,13 @@ export class TreeParticles {
       fragmentShader: FRAGMENT_SHADER,
       transparent: true,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       blending: THREE.AdditiveBlending,
     });
 
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.frustumCulled = false;
+    this.points.renderOrder = 3;
 
     // 独立八芒迎新晨星网格（随场景自动对位城堡主塔尖 / 天坛宝顶 / 星桥高空）
     const starZ = this.sceneStyle === 'castle' ? 1.2 : 0;
@@ -862,6 +873,7 @@ export class TreeParticles {
     });
     this.starPoints = new THREE.Points(this.starGeometry, this.starMaterial);
     this.starPoints.frustumCulled = false;
+    this.starPoints.renderOrder = 4;
     this._starHitPoint = new THREE.Vector3();
 
     this.starDepthPoints = new THREE.Points(
@@ -919,11 +931,12 @@ export class TreeParticles {
       fragmentShader: SKY_LANTERN_FS,
       transparent: true,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       blending: THREE.AdditiveBlending,
     });
     this.bigSnowPoints = new THREE.Points(this.bigSnowGeometry, this.bigSnowMaterial);
     this.bigSnowPoints.frustumCulled = false;
+    this.bigSnowPoints.renderOrder = 2;
 
     this.group.add(this.points);
     this.group.add(this.starPoints);

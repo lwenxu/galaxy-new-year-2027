@@ -4,6 +4,7 @@ import { SCENE_STYLES, SCENE_STYLE_ORDER, DEFAULT_SCENE_STYLE, resolveSceneStyle
 import { THEMES } from '../src/config/themes.js';
 import { TreeParticles } from '../src/scene/TreeParticles.js';
 import { RibbonMesh } from '../src/scene/RibbonMesh.js';
+import { SceneDiorama } from '../src/scene/diorama/SceneDiorama.js';
 
 test('SCENE_STYLE_ORDER defines the three fusion scenes and resolveSceneStyle falls back safely', () => {
   assert.deepEqual(SCENE_STYLE_ORDER, ['bridge', 'castle', 'temple']);
@@ -93,4 +94,18 @@ test('RibbonMesh switches cleanly across all three scene styles and disposes old
   }
   assert.equal(disposed, 3);
   ribbon.dispose();
+});
+
+test('SceneDiorama builds, animates, switches cleanly across all three fusion styles without NaN', () => {
+  const diorama = new SceneDiorama(THEMES.classicEmerald, 'bridge');
+  for (const [idx, id] of SCENE_STYLE_ORDER.entries()) {
+    diorama.setSceneStyle(id);
+    assert.equal(diorama.sceneStyle, id);
+    assert.equal(diorama.materials.groundUniforms.u_groundMode.value, idx);
+    assert.ok(diorama.activeDiorama.group.children.length >= 3, `${id} diorama should contain rich 3D mesh layers`);
+    diorama.update(2.5, 0, 1, -1, 0);
+  }
+  diorama.setVisible(false);
+  assert.equal(diorama.group.visible, false);
+  diorama.dispose();
 });

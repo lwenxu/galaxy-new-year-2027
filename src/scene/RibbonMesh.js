@@ -168,13 +168,14 @@ export class RibbonMesh {
       fragmentShader: RIBBON_FS,
       transparent: true,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
     });
 
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
   }
 
   setSceneStyle(styleId) {
