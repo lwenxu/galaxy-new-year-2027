@@ -6,14 +6,17 @@ import { TreeParticles } from '../src/scene/TreeParticles.js';
 import { RibbonMesh } from '../src/scene/RibbonMesh.js';
 import { SceneDiorama } from '../src/scene/diorama/SceneDiorama.js';
 import { SkyLanterns } from '../src/scene/SkyLanterns.js';
-import { CartoonFireworks, CARTOON_SHAPE_NAMES, buildCartoonShapePoints } from '../src/scene/CartoonFireworks.js';
+import { AmbientFireworks } from '../src/scene/AmbientFireworks.js';
 
-test('SCENE_STYLE_ORDER defines the three Disney gala acts and resolveSceneStyle handles legacy aliases safely', () => {
-  assert.deepEqual(SCENE_STYLE_ORDER, ['disney', 'tangled', 'carnival']);
+test('SCENE_STYLE_ORDER defines the three Jiangnan New Year acts and resolves legacy aliases safely', () => {
+  assert.deepEqual(SCENE_STYLE_ORDER, ['bridge', 'lanterns', 'gala']);
+  assert.equal(DEFAULT_SCENE_STYLE, 'bridge');
   assert.equal(resolveSceneStyle('unknown').id, DEFAULT_SCENE_STYLE);
-  assert.equal(resolveSceneStyle('castle').id, 'disney');
-  assert.equal(resolveSceneStyle('bridge').id, 'tangled');
-  assert.equal(resolveSceneStyle('temple').id, 'carnival');
+  assert.equal(resolveSceneStyle('disney').id, 'bridge');
+  assert.equal(resolveSceneStyle('castle').id, 'bridge');
+  assert.equal(resolveSceneStyle('tangled').id, 'lanterns');
+  assert.equal(resolveSceneStyle('carnival').id, 'gala');
+  assert.equal(resolveSceneStyle('temple').id, 'gala');
   for (const id of SCENE_STYLE_ORDER) {
     const cfg = SCENE_STYLES[id];
     assert.equal(cfg.id, id);
@@ -22,8 +25,8 @@ test('SCENE_STYLE_ORDER defines the three Disney gala acts and resolveSceneStyle
   }
 });
 
-test('all three Disney castle particle acts rebuild valid GPU attributes with zero NaN', () => {
-  const tp = new TreeParticles(THEMES.classicEmerald, 'disney');
+test('all three Jiangnan water-town particle acts rebuild valid GPU attributes with zero NaN', () => {
+  const tp = new TreeParticles(THEMES.classicEmerald, 'bridge');
   const requiredAttrs = [
     ['position', 3],
     ['aScatterPos', 3],
@@ -39,7 +42,7 @@ test('all three Disney castle particle acts rebuild valid GPU attributes with ze
   for (const id of SCENE_STYLE_ORDER) {
     const total = tp.rebuild(0.16, 1.24, id);
     assert.equal(tp.sceneStyle, id);
-    assert.ok(total > 10000, `${id} should emit dense Disney arc & starlight particles, got ${total}`);
+    assert.ok(total > 8000, `${id} should emit rich Jiangnan lanterns, blossoms & horizon city lights, got ${total}`);
 
     const posAttr = tp.geometry.getAttribute('position');
     assert.equal(posAttr.count + 1, total);
@@ -62,30 +65,35 @@ test('all three Disney castle particle acts rebuild valid GPU attributes with ze
     for (let i = 0; i < animArr.length; i += 4) {
       animTypes.add(Math.round(animArr[i]));
     }
-    assert.ok(animTypes.has(7), `${id} must include mirror lake water shimmer (7)`);
+    assert.ok(animTypes.has(7), `${id} must include canal water reflection shimmer (7)`);
+    assert.ok(animTypes.has(8), `${id} must include swaying hanging lanterns & blossoms (8)`);
+    assert.ok(animTypes.has(11), `${id} must include GPU-animated pure-particle canal boats (11)`);
+    assert.ok(animTypes.has(12), `${id} must include GPU-animated pure-particle koi fish lanterns (12)`);
   }
   tp.dispose();
 });
 
-test('RibbonMesh and SceneDiorama switch cleanly across all three Disney acts without NaN', () => {
-  const ribbon = new RibbonMesh(THEMES.classicEmerald, 'disney');
+test('RibbonMesh and SceneDiorama switch cleanly across all three Jiangnan acts with boats & koi', () => {
+  const ribbon = new RibbonMesh(THEMES.classicEmerald, 'bridge');
   let disposed = 0;
-  for (const nextId of ['tangled', 'carnival', 'disney']) {
+  for (const nextId of ['lanterns', 'gala', 'bridge']) {
     const prevGeom = ribbon.geometry;
     prevGeom.addEventListener('dispose', () => disposed++);
     ribbon.setSceneStyle(nextId);
     assert.equal(ribbon.sceneStyle, nextId);
     assert.notEqual(ribbon.geometry, prevGeom);
-    assert.ok(ribbon.geometry.getAttribute('position').count > 500);
+    assert.ok(ribbon.geometry.getAttribute('position').count > 300);
   }
   assert.equal(disposed, 3);
   ribbon.dispose();
 
-  const diorama = new SceneDiorama(THEMES.classicEmerald, 'disney');
+  const diorama = new SceneDiorama(THEMES.classicEmerald, 'bridge');
   for (const id of SCENE_STYLE_ORDER) {
     diorama.setSceneStyle(id);
     assert.equal(diorama.sceneStyle, id);
-    assert.equal(diorama.materials.groundUniforms.u_groundMode.value, 3);
+    assert.equal(diorama.materials.groundUniforms.u_groundMode.value, 0);
+    assert.ok(diorama.activeDiorama.boatCount >= 9, 'must animate canal pleasure boats and sampans');
+    assert.ok(diorama.activeDiorama.koiCount >= 10, 'must animate luminous koi fish lanterns');
     diorama.update(2.5, 0, 1, -1, 0);
   }
   diorama.setVisible(false);
@@ -93,25 +101,17 @@ test('RibbonMesh and SceneDiorama switch cleanly across all three Disney acts wi
   diorama.dispose();
 });
 
-test('SkyLanterns and CartoonFireworks build all 6 cartoon firework shapes with finite GPU buffers', () => {
+test('SkyLanterns builds 900 Kongming lanterns and AmbientFireworks supports click-to-launch', () => {
   const lanterns = new SkyLanterns(THEMES.classicEmerald);
-  assert.ok(lanterns.geometry.getAttribute('position').count >= 400);
+  assert.equal(lanterns.geometry.getAttribute('position').count, 900);
   lanterns.setDensity(1.48);
   lanterns.update(3.2, 600, 1.0, 0, -1, 0, false);
   lanterns.dispose();
 
-  assert.equal(CARTOON_SHAPE_NAMES.length, 6);
-  for (let s = 0; s < CARTOON_SHAPE_NAMES.length; s++) {
-    const pts = buildCartoonShapePoints(s);
-    assert.equal(pts.length, 768);
-    for (const [x, y, role, size] of pts) {
-      assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(role) && Number.isFinite(size));
-    }
-  }
-
-  const cf = new CartoonFireworks();
-  assert.ok(cf.geometry.getAttribute('aSampleIdx').count === 4 * 768 * 3);
-  cf.setPace(1.3);
-  cf.triggerWelcomeSalvo();
-  cf.dispose();
+  const fw = new AmbientFireworks();
+  fw.setPace(1.3);
+  fw.triggerWelcomeSalvo();
+  fw.launchAtClick({ position: { x: 0, y: 7, z: -20 } }, 0.2, 0.4, THEMES.classicEmerald.sparkColors);
+  assert.ok(fw.shells.some((s) => s.origin.w >= 0));
+  fw.dispose();
 });

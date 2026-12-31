@@ -6,9 +6,9 @@ import { setupMobileLandscape } from './ui/MobileLandscape.js';
 import { SoundEngine } from './audio/SoundEngine.js';
 import { PhotoStore } from './storage/PhotoStore.js';
 import { readTreeShare, treeShareUrl } from './storage/TreeShare.js';
-import { DEFAULT_SCENE_STYLE, SCENE_STYLES } from './config/scenes.js';
+import { DEFAULT_SCENE_STYLE, SCENE_STYLES, resolveSceneStyle } from './config/scenes.js';
 
-const SCENE_STYLE_STORAGE_KEY = 'galaxy_ny2027_disney_style_v3';
+const SCENE_STYLE_STORAGE_KEY = 'galaxy_ny2027_jiangnan_v5';
 const canvas = document.getElementById('scene');
 const errorOverlay = document.getElementById('webgl-error');
 const errorTitle = document.getElementById('webgl-error-title');
@@ -19,7 +19,7 @@ let sharedTree;
 
 function resolveInitialSceneStyle() {
   const fromQuery = pageParams.get('style');
-  if (fromQuery && SCENE_STYLES[fromQuery]) return fromQuery;
+  if (fromQuery) return resolveSceneStyle(fromQuery).id;
   try {
     const stored = localStorage.getItem(SCENE_STYLE_STORAGE_KEY);
     if (stored && SCENE_STYLES[stored]) return stored;

@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { DEFAULT_SCENE_STYLE, resolveSceneStyle } from '../../config/scenes.js';
 import { createDioramaMaterials } from './materials.js';
-import { createDisneyDiorama } from './disneyDiorama.js';
+import { createJiangnanDiorama } from './jiangnanDiorama.js';
 
 /**
- * 迪士尼星愿城堡 · 静默夜空遮挡核与镜湖水瀑管理器
- * 彻底零塑料建模感：负责内部夜空剪影遮挡（防粒子透视重影并凸显后方大烟花）与镜湖水面反光。
+ * 江南不夜水乡 · 3D 建筑群、水上船队、锦鲤荷花河灯与镜面运河管理器
  */
 export class SceneDiorama {
   constructor(initialTheme, initialStyle = DEFAULT_SCENE_STYLE) {
@@ -27,7 +26,7 @@ export class SceneDiorama {
     }
 
     this.sceneStyle = cfg.id;
-    this.activeDiorama = createDisneyDiorama(this.materials, cfg.id);
+    this.activeDiorama = createJiangnanDiorama(this.materials, cfg.id);
     this.materials.groundUniforms.u_groundMode.value = this.activeDiorama.groundMode;
     this.group.add(this.activeDiorama.group);
   }

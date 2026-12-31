@@ -13,7 +13,7 @@ import {
 
 const GREETING_STORAGE_KEY = 'galaxy_ny2027_greeting';
 const BLESSING_STORAGE_KEY = 'galaxy_ny2027_blessing';
-const SCENE_STYLE_STORAGE_KEY = 'galaxy_ny2027_scene_style';
+const SCENE_STYLE_STORAGE_KEY = 'galaxy_ny2027_jiangnan_v5';
 const DEFAULT_GREETING = 'Happy New Year 2027';
 const NEW_YEAR_TARGET_MS = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
 
@@ -541,7 +541,7 @@ export class Controls {
           : '单指旋转 · 双指缩放 · 点击撒星光 · 点击倒计时放跨年烟花';
       } else {
         this.hintEl.textContent =
-          '拖拽旋转 · 滚轮缩放 · 点击撒星光 · C 切换3大盛景 · 点击倒计时放跨年烟花 · Space 暂停 · X 星云';
+          '拖拽旋转 · 滚轮缩放 · 点击夜空放江南烟花 · C 切换3大水乡盛景 · 点击倒计时放跨年烟花 · Space 暂停 · X 星云';
       }
     };
     this._updateHintText();

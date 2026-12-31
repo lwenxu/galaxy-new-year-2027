@@ -1,89 +1,89 @@
 /**
- * 2027 元旦新年 · 迪士尼星愿城堡与卡通烟花孔明灯粒子夜秀配置
- * 3 大紧凑华丽的迪士尼夜秀篇章（全部采用纯高密粒子城堡 + 孔明灯海 + 卡通人物烟花秀）：
- * - disney   : 星愿盛典（默认：经典迪士尼宝石蓝金粒子城堡 + 漫天孔明灯 + 卡通人物烟花大秀）
- * - tangled  : 天灯祈愿（魔发奇缘风格千盏暖金孔明灯海环绕粉金城堡 + 柔美垂柳与卡通烟花）
- * - carnival : 狂欢烟花（零点跨年压轴：最高密度卡通人物烟花 + 交叉扇面礼花 + 幻彩投影粒子城堡）
+ * 2027 元旦新年 · 江南不夜水乡（星桥花树 · 万家灯火通明）场景配置
+ * 3 大可切换江南新春夜游篇章：
+ * - bridge   : 万家灯火（默认，兼容 ?style=bridge：星桥花树 · 乌篷画舫 · 荷花锦鲤 · 无尽古镇 · 漫天孔明灯与烟花）
+ * - lanterns : 千灯天河（900 盏漫天孔明灯海 + 临水近景赏灯夜游 + 柔美铁树银花）
+ * - gala     : 烟火江南（登高远眺一望无际万家灯火全城 + 跨年盛世漫天烟花压轴）
  */
 
 export const SCENE_STYLES = {
-  disney: {
-    id: 'disney',
-    name: '星愿盛典',
-    shortName: '星愿',
-    subtitle: '迪士尼城堡 · 孔明灯海 · 卡通烟花秀',
-    starHeight: 10.68,
-    starScale: 0.62,
+  bridge: {
+    id: 'bridge',
+    name: '万家灯火',
+    shortName: '星桥',
+    subtitle: '星桥花树 · 乌篷画舫 · 一望无际万家灯火',
+    starHeight: 24.5,
+    starScale: 0.32,
     skySpriteMode: 0,
     lanternDensity: 1.0,
     fireworkPace: 1.0,
-    cartoonPace: 1.0,
-    animCenterA: [0, 5.2, 0.20],
-    animCenterB: [0, 0.2, -2.28],
+    cartoonPace: 0,
+    animCenterA: [0, 4.2, 0],
+    animCenterB: [0, 0.2, -6.5],
     camera: {
-      desktopDist: 20.6,
-      portraitDist: 28.6,
-      pitch: 0.055,
-      targetYDesktop: 5.15,
-      targetYPortrait: 5.45,
+      desktopDist: 22.0,
+      portraitDist: 27.6,
+      pitch: 0.215,
+      targetYDesktop: 4.10,
+      targetYPortrait: 4.25,
       yaw: -Math.PI / 2,
     },
-    crownBurst: [-4.15, 10.68, 0.55],
+    crownBurst: [0, 8.2, 2.0],
   },
-  tangled: {
-    id: 'tangled',
-    name: '天灯祈愿',
+  lanterns: {
+    id: 'lanterns',
+    name: '千灯天河',
     shortName: '天灯',
-    subtitle: '千盏孔明灯海 · 暖金城堡 · 梦境烟花',
-    starHeight: 10.68,
-    starScale: 0.58,
+    subtitle: '漫天孔明灯海 · 画舫摇橹 · 河灯锦鲤',
+    starHeight: 24.5,
+    starScale: 0.30,
     skySpriteMode: 0,
     lanternDensity: 1.48,
-    fireworkPace: 0.85,
-    cartoonPace: 0.92,
-    animCenterA: [0, 5.2, 0.20],
-    animCenterB: [0, 0.2, -2.28],
-    camera: {
-      desktopDist: 20.8,
-      portraitDist: 28.8,
-      pitch: 0.055,
-      targetYDesktop: 5.15,
-      targetYPortrait: 5.45,
-      yaw: -Math.PI / 2,
-    },
-    crownBurst: [-4.15, 10.68, 0.55],
-  },
-  carnival: {
-    id: 'carnival',
-    name: '狂欢烟花',
-    shortName: '狂欢',
-    subtitle: '漫天卡通烟花 · 幻彩城堡 · 跨年压轴',
-    starHeight: 10.68,
-    starScale: 0.68,
-    skySpriteMode: 1,
-    lanternDensity: 0.85,
-    fireworkPace: 1.42,
-    cartoonPace: 1.35,
-    animCenterA: [0, 5.2, 0.20],
-    animCenterB: [0, 0.2, -2.28],
+    fireworkPace: 0.78,
+    cartoonPace: 0,
+    animCenterA: [0, 4.2, 0],
+    animCenterB: [0, 0.2, -6.5],
     camera: {
       desktopDist: 20.6,
-      portraitDist: 28.6,
-      pitch: 0.055,
-      targetYDesktop: 5.20,
-      targetYPortrait: 5.50,
+      portraitDist: 26.2,
+      pitch: 0.195,
+      targetYDesktop: 4.25,
+      targetYPortrait: 4.40,
       yaw: -Math.PI / 2,
     },
-    crownBurst: [-4.15, 10.68, 0.55],
+    crownBurst: [0, 8.5, 2.0],
+  },
+  gala: {
+    id: 'gala',
+    name: '烟火江南',
+    shortName: '烟火',
+    subtitle: '登高瞰水乡 · 漫天盛世烟花 · 跨年压轴',
+    starHeight: 25.0,
+    starScale: 0.34,
+    skySpriteMode: 0,
+    lanternDensity: 0.88,
+    fireworkPace: 1.48,
+    cartoonPace: 0,
+    animCenterA: [0, 4.2, 0],
+    animCenterB: [0, 0.2, -6.5],
+    camera: {
+      desktopDist: 24.0,
+      portraitDist: 29.4,
+      pitch: 0.265,
+      targetYDesktop: 4.25,
+      targetYPortrait: 4.40,
+      yaw: -Math.PI / 2,
+    },
+    crownBurst: [0, 9.2, 6.0],
   },
 };
 
-export const SCENE_STYLE_ORDER = ['disney', 'tangled', 'carnival'];
-export const DEFAULT_SCENE_STYLE = 'disney';
+export const SCENE_STYLE_ORDER = ['bridge', 'lanterns', 'gala'];
+export const DEFAULT_SCENE_STYLE = 'bridge';
 
 export function resolveSceneStyle(styleId) {
-  if (styleId === 'castle') return SCENE_STYLES.disney;
-  if (styleId === 'bridge') return SCENE_STYLES.tangled;
-  if (styleId === 'temple') return SCENE_STYLES.carnival;
+  if (styleId === 'disney' || styleId === 'castle') return SCENE_STYLES.bridge;
+  if (styleId === 'tangled') return SCENE_STYLES.lanterns;
+  if (styleId === 'carnival' || styleId === 'temple') return SCENE_STYLES.gala;
   return SCENE_STYLES[styleId] || SCENE_STYLES[DEFAULT_SCENE_STYLE];
 }

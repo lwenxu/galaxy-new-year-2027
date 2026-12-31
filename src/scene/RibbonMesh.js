@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { DEFAULT_SCENE_STYLE, resolveSceneStyle } from '../config/scenes.js';
-import { disneyArcPoint } from './builders/disneyCastleBuilder.js';
+import { jiangnanRibbonPoint } from './diorama/jiangnanLayout.js';
 
 /**
- * 迪士尼灵魂金光飞星弧带（紧贴主尖塔上空从左向右划出的优雅金色流光彗尾！）
+ * 江南星桥流光金雾轻纱带（轻柔掠过桥洞与水面的微光诗意光丝，克制典雅）
  */
 
 const RIBBON_VS = /* glsl */ `
@@ -17,7 +17,8 @@ out float v_progress;
 
 void main() {
   vec3 p = position;
-  p.y += 0.032 * sin(u_time * 1.2 + aProgress * 6.0);
+  p.y += 0.045 * sin(u_time * 1.15 + aProgress * 7.0);
+  p.x += 0.040 * cos(u_time * 0.85 + aProgress * 5.0);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   v_edge = aEdge;
   v_progress = aProgress;
@@ -39,27 +40,22 @@ void main() {
   float fadeScatter = 1.0 - smoothstep(0.0, 0.45, u_scatter);
   if (fadeScatter <= 0.001) discard;
 
-  float ribbonFront = smoothstep(0.22, 0.84, u_intro);
+  float ribbonFront = smoothstep(0.20, 0.86, u_intro);
   float reveal = 1.0 - smoothstep(ribbonFront - 0.08, ribbonFront + 0.01, v_progress);
   if (reveal <= 0.001) discard;
 
-  // 纤细如丝的中心光核，越靠近右侧流星头部 (v_progress -> 1) 越炽亮锐利！
-  float center = pow(max(0.0, 1.0 - abs(v_edge)), 2.2);
-  float taper = smoothstep(0.0, 0.32, v_progress) * (1.0 - smoothstep(0.96, 1.0, v_progress));
-  float headBright = 0.35 + 1.35 * pow(v_progress, 2.0);
-  float shimmer = 0.88 + 0.12 * sin(v_progress * 90.0 - u_time * 3.2);
+  float center = pow(max(0.0, 1.0 - abs(v_edge)), 2.5);
+  float taper = smoothstep(0.0, 0.24, v_progress) * (1.0 - smoothstep(0.84, 1.0, v_progress));
+  float shimmer = 0.86 + 0.14 * sin(v_progress * 64.0 - u_time * 2.6);
 
-  // 周期性沿弧线飞驰而过的金色许愿流星高光
-  float c1 = fract(u_time * 0.22);
+  float c1 = fract(u_time * 0.18);
   float d1 = v_progress - c1;
-  float comet = exp(-pow(d1 * (d1 > 0.0 ? 28.0 : 8.5), 2.0)) * smoothstep(0.85, 1.0, u_intro);
+  float comet = exp(-pow(d1 * (d1 > 0.0 ? 22.0 : 8.0), 2.0)) * smoothstep(0.85, 1.0, u_intro);
 
-  float leadGlow = exp(-pow((v_progress - ribbonFront) * 16.0, 2.0)) * (1.0 - smoothstep(0.76, 0.88, u_intro));
-
-  float intensity = 0.22 * center * taper * headBright * shimmer * fadeScatter * reveal;
-  vec3 goldCore = mix(u_ribbonColor, vec3(3.85, 3.15, 1.85), 0.55);
-  vec3 col = goldCore * intensity
-           + vec3(4.2, 3.5, 2.2) * (leadGlow * 0.42 + comet * 0.36) * center * fadeScatter * taper;
+  // 克制轻灵，点缀水乡夜风而不抢星桥与万家灯火主景
+  float intensity = 0.065 * center * taper * shimmer * fadeScatter * reveal;
+  vec3 goldCore = mix(u_ribbonColor, vec3(3.65, 2.75, 1.35), 0.50);
+  vec3 col = goldCore * intensity + vec3(3.9, 3.0, 1.6) * comet * 0.14 * center * fadeScatter * taper;
 
   fragColor = vec4(col, intensity);
 }
@@ -104,7 +100,7 @@ export class RibbonMesh {
   }
 
   _buildGeometry() {
-    const samples = 360;
+    const samples = 240;
     const positions = [];
     const edges = [];
     const progresses = [];
@@ -112,8 +108,8 @@ export class RibbonMesh {
 
     for (let i = 0; i < samples; i++) {
       const t = i / (samples - 1);
-      const [x, y, z] = disneyArcPoint(t);
-      const w = 0.055 + 0.145 * Math.sin(t * Math.PI) * (0.4 + 0.6 * t);
+      const [x, y, z] = jiangnanRibbonPoint(t);
+      const w = 0.05 + 0.12 * Math.sin(t * Math.PI);
       for (const side of [-1, 1]) {
         positions.push(x, y + side * w, z);
         edges.push(side);

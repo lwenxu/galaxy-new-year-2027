@@ -1,14 +1,9 @@
 import * as THREE from 'three';
 
 /**
- * 迪士尼星愿城堡 · Dream Lights 梦幻星灯夜景着色器体系（GLSL ES 3.00）
- * 彻底告别「灰白塑料粘土模型感」，还原迪士尼夜间灯光秀的深邃奢华质感：
- * - matType 0: 炽暖黄金拱门大厅与哥特彩窗（温暖宫廷烛火 + 精致尖拱黑金窗棂）
- * - matType 1: 皇家深海宝石蓝石板尖塔（深邃午夜蓝影 -> 丝绒钴蓝 -> 冰晶月光脊 + 细腻星灯露珠微闪）
- * - matType 2: 跨湖六孔夜色古石桥（深暮蓝灰月光石砌 + 拱腹深邃阴影 + 桥岸渐隐融入夜雾，告别灰白板条！）
- * - matType 3: 迪士尼夜色星光城堡塔墙（深邃暮蓝暗面 + 温润月光香槟受光面 + 底部黄金庭院洗墙光 + 纤细深框哥特尖拱彩窗！）
- * - matType 4: 璀璨鎏金钟盘、宝针与雕饰
- * - groundMode 3: 辽阔深邃暗夜镜湖（高清晰柔和拉丝倒映六孔桥洞、暖金拱门、象牙高塔、蓝宝石尖塔与烟花彩波！）
+ * 江南不夜水乡 · 电影级夜景着色器体系（GLSL ES 3.00）
+ * 深度对标实拍江南除夕水乡夜景：深邃暮蓝月影、温润青黛瓦面、沉稳暗木廊柱、炽暖琥珀雕花窗棂、
+ * 喜庆朱红宫灯、深幽镜面暗波运河（亮部如碎金流火，暗部如墨玉倒影，让画舫、荷灯与锦鲤如宝石般跃出！）
  */
 
 const CORE_VS = /* glsl */ `
@@ -16,7 +11,7 @@ uniform float u_time;
 uniform float u_intro;
 
 attribute vec3 aColor;
-attribute vec4 aMatParams; // x: matType(0..5), y: freq, z: gain, w: phase
+attribute vec4 aMatParams; // x: matType(0..7), y: freq, z: gain, w: phase
 
 out vec3 vWorldPos;
 out vec3 vNormal;
@@ -33,13 +28,15 @@ void main() {
   vColor = aColor;
   vMatParams = aMatParams;
 
-  float h = clamp((wp.y - 0.05) / 11.8, 0.0, 1.0);
-  float front = smoothstep(0.08, 0.80, u_intro);
-  float appear = smoothstep(h - 0.10, h + 0.06, front * 1.12);
-  vRevealLead = sin(clamp(appear, 0.0, 1.0) * 3.14159265) * (1.0 - smoothstep(0.76, 0.94, u_intro));
+  float distFront = clamp((wp.z + 18.0) / 110.0, 0.0, 1.0);
+  float hNorm = clamp((wp.y + 0.2) / 14.0, 0.0, 1.0);
+  float waveKey = clamp(distFront * 0.72 + hNorm * 0.28, 0.0, 1.0);
+  float front = smoothstep(0.04, 0.84, u_intro);
+  float appear = smoothstep(waveKey - 0.14, waveKey + 0.06, front * 1.15);
+  vRevealLead = sin(clamp(appear, 0.0, 1.0) * 3.14159265) * (1.0 - smoothstep(0.78, 0.96, u_intro));
 
   vec3 pos = position;
-  if (u_intro < 0.999) pos.y -= (1.0 - appear) * 0.18;
+  if (u_intro < 0.999) pos.y -= (1.0 - appear) * 0.22;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
 }
 `;
@@ -83,10 +80,23 @@ float fbm2(vec2 p) {
   return 0.62 * vNoise(p) + 0.38 * vNoise(p * 2.13 + vec2(7.1, 3.4));
 }
 
+float canalCenterX_glsl(float z) {
+  if (z <= 0.0) {
+    float s = smoothstep(0.0, 22.0, abs(z));
+    return sin(z * 0.042) * 0.92 * s;
+  }
+  float s1 = smoothstep(0.0, 26.0, z);
+  float s2 = smoothstep(12.0, 60.0, z);
+  return sin((z - 1.5) * 0.046) * 2.95 * s1 + sin((z - 14.0) * 0.022) * 2.15 * s2;
+}
+
 void main() {
-  float h = clamp((vWorldPos.y - 0.05) / 11.8, 0.0, 1.0);
-  float front = smoothstep(0.08, 0.80, u_intro);
-  float appear = smoothstep(h - 0.09, h + 0.05, front * 1.12);
+  float distFront = clamp((vWorldPos.z + 18.0) / 110.0, 0.0, 1.0);
+  float hNorm = clamp((vWorldPos.y + 0.2) / 14.0, 0.0, 1.0);
+  float waveKey = clamp(distFront * 0.72 + hNorm * 0.28, 0.0, 1.0);
+  float front = smoothstep(0.04, 0.84, u_intro);
+  float appear = smoothstep(waveKey - 0.14, waveKey + 0.06, front * 1.15);
+
   float scatterVis = 1.0 - smoothstep(0.03, 0.34, u_scatter);
   float countdownVis = u_countdown >= 0.0
     ? 1.0 - smoothstep(0.0, 0.38, u_countdown) * (1.0 - u_countdownRestore)
@@ -100,26 +110,26 @@ void main() {
 
   vec3 N = normalize(vNormal);
   if (!gl_FrontFacing) N = -N;
-  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 viewVec = cameraPosition - vWorldPos;
+  float camDist = length(viewVec);
+  vec3 V = viewVec / max(camDist, 0.0001);
   float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
   float fresnel = pow(1.0 - ndotv, 2.5);
-  float softRim = pow(1.0 - ndotv, 1.4);
+  float softRim = pow(1.0 - ndotv, 1.5);
 
-  // 富有戏剧对比度的迪士尼夜秀布光（深邃紫蓝夜影 + 柔和银金斜侧月光 + 温暖庭院洗墙光）
-  vec3 keyDir = normalize(vec3(-0.48, 0.56, -0.68));
-  vec3 backRimDir = normalize(vec3(0.45, 0.35, 0.82));
-  float keyLight = clamp(dot(N, keyDir), 0.0, 1.0);
-  float fireworkRim = pow(clamp(dot(N, backRimDir), 0.0, 1.0), 1.6) * fresnel;
+  // 富有戏剧明暗对比的江南除夕夜秀布光（深邃冷月青影 + 局部临河灯火橙暖反照！）
+  vec3 moonDir = normalize(vec3(-0.38, 0.76, -0.52));
+  float moonLight = clamp(dot(N, moonDir), 0.0, 1.0);
+  float upLight = clamp(-N.y * 0.55 + 0.45, 0.0, 1.0);
 
-  // 中轴城门与庭院向上晕染的温暖黄金洗墙光
-  float courtDist = length(vec2(vWorldPos.x * 0.58, max(0.0, vWorldPos.y - 1.35) * 0.44));
-  float courtGlow = exp(-courtDist * 0.62);
-  // 建筑根部与层间环境光遮蔽（增添深沉立体厚重感，告别轻飘白塑料！）
-  float baseAO = smoothstep(0.85, 2.05, vWorldPos.y) * 0.35 + 0.65;
+  float cDist = abs(vWorldPos.x - canalCenterX_glsl(vWorldPos.z));
+  float canalBankGlow = exp(-max(0.0, cDist - 5.2) * 0.22) * exp(-max(0.0, vWorldPos.y - 0.8) * 0.32);
+  float bridgeWarmth = exp(-length(vec2(vWorldPos.x * 0.14, vWorldPos.z * 0.22)) * 1.05) * 0.32;
+  float baseAO = smoothstep(0.0, 1.45, vWorldPos.y) * 0.38 + 0.62;
 
   vec3 themeGold = u_palette[0];
   vec3 themeAccent = u_palette[1];
-  vec3 themeTint = mix(vec3(1.0), normalize(themeGold * 0.62 + themeAccent * 0.38 + vec3(0.60)) * 1.52, 0.16);
+  vec3 themeTint = mix(vec3(1.0), normalize(themeGold * 0.68 + themeAccent * 0.32 + vec3(0.55)) * 1.42, 0.14);
 
   int matType = int(vMatParams.x + 0.5);
   float freq = max(1.0, vMatParams.y);
@@ -127,123 +137,147 @@ void main() {
   float phase = vMatParams.w;
   vec3 base = vColor * themeTint;
 
-  vec3 col = base * 0.25;
+  vec3 col = base * 0.18;
+  float emissiveKeep = 0.0;
 
   if (matType == 0) {
-    // 0: 城堡炽暖黄金迎宾拱门内厅与哥特花窗（由中心暖白向边缘琥珀金过渡 + 精致暗金菱形窗棂）
-    float gx = abs(sin(vUv.x * 3.14159265 * freq));
-    float gy = abs(sin(vUv.y * 3.14159265 * max(3.0, freq * 0.7)));
-    float mullion = smoothstep(0.08, 0.22, gx) * smoothstep(0.08, 0.22, gy);
-    float centerHot = exp(-pow((vUv.x - 0.5) * 2.1, 2.0) - pow((vUv.y - 0.36) * 1.9, 2.0));
-    float flicker = 0.92 + 0.08 * sin(u_time * 3.2 + phase);
-    vec3 ironFrame = vec3(0.14, 0.08, 0.05);
-    vec3 warmCore = mix(base * 0.85, vec3(2.35, 1.65, 0.68), centerHot * 0.72) * flicker;
-    col = mix(ironFrame, warmCore, 0.24 + 0.76 * mullion);
+    // 0: 江南雕花木格暖窗（深邃紫檀木外框 + 中式细密方格与步步锦窗棂 + 暖橙琥珀烛火，绝非苍白黄灯箱！）
+    float majorX = smoothstep(0.04, 0.11, abs(sin(vUv.x * 3.14159265 * max(2.0, floor(freq * 0.35)))));
+    float fineX = smoothstep(0.06, 0.18, abs(sin(vUv.x * 3.14159265 * freq * 1.25)));
+    float fineY = smoothstep(0.06, 0.20, abs(sin(vUv.y * 3.14159265 * max(4.0, freq * 0.72))));
+    float lattice = (0.18 + 0.82 * fineX * fineY) * (0.12 + 0.88 * majorX);
+
+    // 厚重雅致的深木窗框与下槛裙板（底部木裙板 + 顶部过梁阴影，立刻拥有真实古建木窗质感！）
+    float frameX = smoothstep(0.03, 0.08, vUv.x) * smoothstep(0.03, 0.08, 1.0 - vUv.x);
+    float frameY = smoothstep(0.10, 0.18, vUv.y) * smoothstep(0.05, 0.12, 1.0 - vUv.y);
+    float frameMask = frameX * frameY;
+
+    float seedVar = 0.68 + 0.44 * hash21(vec2(floor(phase * 13.7), floor(vWorldPos.y * 0.65)));
+    float warmthShift = hash21(vec2(phase * 5.3, vWorldPos.z * 0.25));
+    float flicker = 0.92 + 0.08 * sin(u_time * (2.5 + warmthShift * 2.2) + phase * 6.0);
+    // 烛光在窗心下方最炽暖，向顶部檐下柔和渐暗
+    float candleGrad = exp(-pow((vUv.y - 0.38) * 1.65, 2.0)) * (0.72 + 0.28 * exp(-pow((vUv.x - 0.5) * 1.8, 2.0)));
+
+    vec3 darkMahogany = vec3(0.062, 0.026, 0.016);
+    vec3 deepAmber = vec3(1.52, 0.58, 0.12);
+    vec3 candleGold = vec3(2.42, 1.48, 0.46);
+    vec3 warmInner = mix(deepAmber, candleGold, clamp(candleGrad * 0.78 + warmthShift * 0.22, 0.0, 1.0)) * seedVar * flicker;
+    col = mix(darkMahogany, warmInner, lattice * frameMask);
+    emissiveKeep = 0.78;
   } else if (matType == 1) {
-    // 1: 迪士尼皇家深海蓝宝石石板瓦尖塔（深邃午夜蓝影 -> 丝绒钴蓝 -> 晶莹月光蓝边 + Dream Lights 挂灯微闪！）
-    float tileCols = 0.68 + 0.32 * cos(vUv.x * 6.2831853 * freq);
-    float rowF = fract(vUv.y * 20.0);
-    float shingle = 0.66 + 0.34 * smoothstep(0.06, 0.32, rowF);
-    float eaveWarm = exp(-vUv.y * 5.8);
+    // 1: 江南深墨黛瓦飞檐屋顶（深邃青黑小青瓦 + 清晰瓦垄冷月高光 + 檐底暖橙红灯反照！）
+    float tileCols = 0.60 + 0.40 * cos(vUv.x * 6.2831853 * freq);
+    float rowF = fract(vUv.y * 18.0);
+    float shingle = 0.66 + 0.34 * smoothstep(0.08, 0.35, rowF);
+    float eaveWarm = exp(-vUv.y * 4.8);
 
-    // 塔顶冰晶仙灯微闪（像迪士尼 Dream Lights 覆满尖塔的细碎星钻）
-    vec2 gUv = vec2(vUv.x * freq * 1.8, vUv.y * 28.0);
-    vec2 gF = fract(gUv) - 0.5;
-    float s = hash21(floor(gUv) + phase);
-    float fairyTwinkle = step(0.84, s) * exp(-dot(gF, gF) * 44.0) * (0.45 + 0.55 * sin(u_time * 4.2 + s * 45.0));
+    vec3 H = normalize(moonDir + V);
+    float glazeSpec = pow(max(dot(N, H), 0.0), 26.0) * 0.34;
 
-    vec3 H = normalize(keyDir + V);
-    float glazeSpec = pow(max(dot(N, H), 0.0), 28.0) * 0.55;
-
-    vec3 deepMidnight = vec3(0.025, 0.055, 0.19);
-    vec3 royalCobalt = base * 0.88;
-    vec3 litBlue = mix(deepMidnight, royalCobalt, 0.26 + 0.74 * keyLight);
-    litBlue += vec3(0.18, 0.42, 0.95) * softRim * 0.38;
-
-    col = litBlue * tileCols * shingle;
-    col += vec3(0.45, 0.72, 1.35) * glazeSpec;
-    col += vec3(1.25, 0.86, 0.36) * eaveWarm * 0.26;
-    col += vec3(1.85, 1.52, 0.92) * fresnel * 0.44;
-    col += vec3(2.45, 2.35, 2.65) * fairyTwinkle * 0.92;
+    vec3 deepInk = vec3(0.016, 0.026, 0.056);
+    vec3 slateTile = base * (0.34 + 0.66 * moonLight);
+    col = mix(deepInk, slateTile, 0.24 + 0.76 * moonLight) * tileCols * shingle;
+    col += vec3(0.24, 0.38, 0.66) * (glazeSpec + softRim * 0.18);
+    col += vec3(1.25, 0.48, 0.14) * eaveWarm * (0.20 + 0.38 * canalBankGlow);
+    col += vec3(0.85, 0.58, 0.28) * fresnel * 0.18;
   } else if (matType == 2) {
-    // 2: 跨湖六孔夜色古石桥（深邃月光青灰石砌 + 拱腹深暗水影 + 两侧自然渐隐融入深蓝夜岸！）
-    float sideFade = 1.0 - smoothstep(9.2, 13.8, abs(vWorldPos.x));
-    float brickY = floor(vWorldPos.y * 6.0);
-    float brickX = vWorldPos.x * 2.5 + mod(brickY, 2.0) * 0.5;
-    float mortar = smoothstep(0.05, 0.14, abs(fract(brickX) - 0.5) * 2.0)
-                 * smoothstep(0.05, 0.15, abs(fract(vWorldPos.y * 6.0) - 0.5) * 2.0);
-    float stoneTex = 0.72 + 0.28 * fbm2(vWorldPos.xy * 3.0 + vec2(vWorldPos.z * 2.0));
-    float waterShadow = smoothstep(0.02, 0.55, vWorldPos.y) * 0.55 + 0.45;
-    float parapetRim = smoothstep(0.86, 1.04, vWorldPos.y);
+    // 2: 沧桑江南青石拱桥与石阶驳岸（深暮青灰条石砌缝 + 明显灰缝雕刻阴影 + 桥洞金波暖反光！）
+    float brickY = floor(vWorldPos.y * 4.4);
+    float brickX = (vWorldPos.x + vWorldPos.z * 0.6) * 1.95 + mod(brickY, 2.0) * 0.5;
+    float mortar = smoothstep(0.04, 0.16, abs(fract(brickX) - 0.5) * 2.0)
+                 * smoothstep(0.05, 0.18, abs(fract(vWorldPos.y * 4.4) - 0.5) * 2.0);
+    float stoneTex = 0.66 + 0.34 * fbm2(vWorldPos.xy * 2.8 + vec2(vWorldPos.z * 1.9));
+    // 靠近水面的深色青苔湿石阴影，让石桥厚重真实！
+    float wetBase = smoothstep(0.0, 0.95, vWorldPos.y) * 0.54 + 0.46;
 
-    // 路灯局部暖金光晕洒在桥面上
-    float lampPool = pow(max(0.0, cos(vWorldPos.x * 0.92)), 10.0) * smoothstep(11.6, 1.5, abs(vWorldPos.x));
-
-    vec3 darkBridge = vec3(0.032, 0.048, 0.115);
-    vec3 moonStone = base * stoneTex * (0.76 + 0.24 * mortar) * waterShadow;
-    col = mix(darkBridge, moonStone, (0.20 + 0.48 * keyLight) * sideFade);
-    col += vec3(1.15, 0.72, 0.28) * (courtGlow * 0.34 + lampPool * 0.18) * sideFade;
-    col += vec3(0.62, 0.74, 1.08) * parapetRim * 0.18 * sideFade;
-    col += vec3(0.72, 0.85, 1.25) * fresnel * 0.22 * sideFade;
+    vec3 deepStone = vec3(0.022, 0.032, 0.062);
+    vec3 moonStone = base * stoneTex * (0.64 + 0.36 * mortar) * wetBase;
+    col = mix(deepStone, moonStone, 0.20 + 0.58 * moonLight);
+    // 桥洞底部与桥栏承接来自水面与红灯笼的暖橙反光
+    col += vec3(1.08, 0.52, 0.16) * (upLight * 0.20 + canalBankGlow * 0.22 + bridgeWarmth * 0.28);
+    col += vec3(0.42, 0.54, 0.78) * fresnel * 0.18;
   } else if (matType == 3) {
-    // 3: 迪士尼夜色星光城堡塔墙（深邃暮蓝暗面 + 温润月光象牙高光 + 城堡梦幻投影星灯微芒 + 精致深框哥特尖拱彩窗！）
-    float stoneH = clamp((vWorldPos.y - 0.9) / 8.0, 0.0, 1.0);
-    float tex = 0.78 + 0.22 * fbm2(vWorldPos.xy * 3.4 + vec2(vWorldPos.z * 2.5));
-    float ashlar = mix(0.80 + 0.20 * smoothstep(0.06, 0.24, abs(sin(vWorldPos.y * 15.0))), 1.0, smoothstep(0.32, 0.65, stoneH));
-    float flute = 0.86 + 0.14 * cos(vUv.x * 6.2831853 * freq);
+    // 3: 江南夜色粉墙与马头墙（深暮靛蓝暗面 + 柔和冷月粉墙亮面 + 远景自动点亮万家暖窗！）
+    float plasterTex = 0.76 + 0.24 * fbm2(vWorldPos.xy * 2.5 + vec2(vWorldPos.z * 1.8));
+    float dampBase = smoothstep(0.0, 1.35, vWorldPos.y) * 0.36 + 0.64;
+    vec3 twilightShadow = vec3(0.026, 0.042, 0.088);
+    vec3 moonPlaster = base * plasterTex * dampBase * baseAO;
+    col = mix(twilightShadow, moonPlaster, 0.16 + 0.58 * moonLight + 0.12 * softRim);
+    // 临河红灯在粉墙根部轻柔晕染的暖橙光影（克制而富有层次）
+    col += vec3(1.10, 0.50, 0.16) * (canalBankGlow * 0.24 + bridgeWarmth * 0.16);
+    col += vec3(0.36, 0.48, 0.76) * fresnel * 0.16;
 
-    // 深邃优雅的迪士尼夜幕对比：暗部呈丝绒暮夜靛蓝，亮部呈优雅月光象牙香槟！
-    vec3 shadowIndigo = vec3(0.052, 0.070, 0.185);
-    vec3 lowerWarm = base * vec3(0.54, 0.50, 0.56);
-    vec3 upperPearl = base * vec3(0.86, 0.84, 0.94);
-    vec3 litStone = mix(lowerWarm, upperPearl, smoothstep(0.10, 0.72, stoneH)) * tex * ashlar * flute * baseAO;
-
-    float lightMix = clamp(0.18 + 0.68 * keyLight + 0.24 * softRim, 0.0, 1.0);
-    col = mix(shadowIndigo, litStone, lightMix);
-
-    // 底部庭院暖金洗墙光 + 烟花在塔身轮廓勾勒出的粉金边缘辉光！
-    col += vec3(1.22, 0.74, 0.30) * courtGlow * (0.34 + 0.24 * (1.0 - stoneH));
-    col += mix(vec3(1.25, 0.96, 0.62), vec3(0.75, 0.95, 1.48), stoneH) * fresnel * 0.55;
-    col += vec3(1.35, 0.72, 1.15) * fireworkRim * 0.45;
-
-    // 极微细的暖金石晶微闪（如精细大理石月光晶体，绝不显粗糙白点）
-    vec2 dUv = vec2(vUv.x * freq * 3.2, vUv.y * 28.0);
-    vec2 dF = fract(dUv) - 0.5;
-    float dSeed = hash21(floor(dUv) + phase);
-    float wallGlint = step(0.93, dSeed) * exp(-dot(dF, dF) * 76.0) * (0.45 + 0.55 * sin(u_time * 3.6 + dSeed * 40.0));
-    col += vec3(2.10, 1.75, 1.10) * wallGlint * 0.42;
-
-    // 纤细精致的深石框哥特窄拱暖窗（彻底告别生硬白五边形！）
     if (freq >= 5.5) {
-      vec2 wGrid = vec2(vUv.x * freq * 0.5, vUv.y * 2.4);
+      vec2 wGrid = vec2(vUv.x * freq * 0.58, vUv.y * max(2.0, freq * 0.30));
       vec2 wId = floor(wGrid);
-      vec2 wF = fract(wGrid) - vec2(0.5, 0.48);
-      float archEdge = 0.24 - pow(abs(wF.x) / 0.068, 1.7) * 0.14;
-      bool inFrame = abs(wF.x) < 0.082 && wF.y > -0.22 && wF.y < archEdge + 0.03;
-      bool inGlass = abs(wF.x) < 0.056 && wF.y > -0.19 && wF.y < archEdge;
-      float winOn = step(0.46, hash21(wId + phase)) * smoothstep(0.14, 0.26, vUv.y) * (1.0 - smoothstep(0.78, 0.90, vUv.y));
-      if (inFrame && winOn > 0.5) {
-        col *= 0.35; // 深邃石窗框凹槽阴影
+      vec2 wF = fract(wGrid) - vec2(0.5, 0.5);
+      float winRnd = hash21(wId + vec2(phase * 3.7, floor(vWorldPos.z * 0.3)));
+      float winMask = step(0.22, winRnd)
+                    * smoothstep(0.10, 0.18, vUv.y) * (1.0 - smoothstep(0.84, 0.94, vUv.y));
+      bool inFrame = abs(wF.x) < 0.30 && abs(wF.y) < 0.30;
+      bool inGlass = abs(wF.x) < 0.23 && abs(wF.y) < 0.23;
+      if (inFrame && winMask > 0.5) {
+        col *= 0.22;
       }
-      if (inGlass && winOn > 0.5) {
-        float mull = smoothstep(0.008, 0.018, abs(wF.x)) * smoothstep(0.01, 0.024, abs(wF.y + 0.02));
-        vec3 amberGlass = mix(vec3(1.65, 0.92, 0.28), vec3(2.45, 1.88, 0.92), exp(-dot(wF, wF) * 28.0));
-        col = mix(vec3(0.18, 0.12, 0.10), amberGlass, 0.35 + 0.65 * mull);
+      if (inGlass && winMask > 0.5) {
+        float mX = smoothstep(0.02, 0.06, abs(sin(wF.x * 26.0)));
+        float mY = smoothstep(0.02, 0.06, abs(sin(wF.y * 22.0)));
+        float flick = 0.88 + 0.12 * sin(u_time * 3.1 + winRnd * 28.0);
+        vec3 winCol = mix(vec3(1.75, 0.72, 0.16), vec3(2.55, 1.65, 0.56), winRnd) * flick;
+        col = mix(vec3(0.10, 0.045, 0.02), winCol, 0.24 + 0.76 * mX * mY);
+        emissiveKeep = 0.80;
+      } else if (winMask > 0.5) {
+        float halo = exp(-dot(wF * vec2(4.2, 4.0), wF * vec2(4.2, 4.0))) * 0.20;
+        col += vec3(1.28, 0.60, 0.16) * halo;
       }
-      float winHalo = exp(-dot(wF * vec2(8.5, 4.2), wF * vec2(8.5, 4.2))) * 0.20 * winOn;
-      col += vec3(1.35, 0.82, 0.32) * winHalo;
     }
   } else if (matType == 4) {
-    // 4: 璀璨鎏金钟盘框、雕花饰线与塔尖宝针
-    vec3 H = normalize(keyDir + V);
-    float spec = pow(max(dot(N, H), 0.0), 32.0);
-    col = base * (0.45 + 0.55 * keyLight + 0.45 * softRim) + vec3(2.6, 2.2, 1.4) * spec * 0.72;
+    // 4: 沉稳古旧紫檀朱漆木廊柱、美人靠、画舫船体（深沉典雅，告别浅黄木盒！）
+    float grain = 0.84 + 0.16 * sin(vUv.y * 26.0 + vUv.x * 8.0);
+    vec3 ebonyWood = vec3(0.024, 0.010, 0.008);
+    col = mix(ebonyWood, base * grain, 0.22 + 0.52 * moonLight);
+    col += vec3(1.18, 0.48, 0.14) * (canalBankGlow * 0.24 + softRim * 0.22);
+  } else if (matType == 5) {
+    if (freq > 4.0) {
+      // 5a: 乌篷船弯曲黑竹编篷（深炭黑竹篾编织 + 船头灯笼微暖底光）
+      float ribs = 0.66 + 0.34 * cos(vUv.x * 6.2831853 * freq);
+      float weave = 0.86 + 0.14 * cos(vUv.y * 44.0);
+      vec3 deepBamboo = vec3(0.014, 0.018, 0.032);
+      col = mix(deepBamboo, base * ribs * weave, 0.26 + 0.62 * moonLight);
+      col += vec3(1.32, 0.62, 0.18) * upLight * 0.30;
+      col += vec3(0.38, 0.52, 0.82) * fresnel * 0.28;
+    } else {
+      // 5b: 远山如黛水墨层峦（深邃靛蓝夜山 + 山麓万家城火柔雾！）
+      float ridgeH = clamp((vWorldPos.y - 2.0) / 18.0, 0.0, 1.0);
+      vec3 hillFoot = vec3(0.088, 0.062, 0.066);
+      vec3 hillPeak = vec3(0.012, 0.024, 0.056);
+      col = mix(hillFoot, hillPeak, smoothstep(0.0, 0.78, ridgeH));
+      col += vec3(0.04, 0.07, 0.14) * fresnel * 0.28;
+      emissiveKeep = 0.36;
+    }
+  } else if (matType == 6) {
+    // 6: 繁花古树苍劲暗铜树干与枝桠
+    float bark = 0.72 + 0.28 * fbm2(vUv * vec2(8.0, 14.0));
+    col = base * bark * (0.28 + 0.52 * moonLight);
+    col += vec3(1.35, 0.62, 0.48) * fresnel * 0.38;
   } else {
-    // 5: 皇家深蓝珐琅钟面
-    col = base * (0.42 + 0.38 * keyLight + 0.46 * softRim);
+    // 7: 随船喜庆红花灯 & 游弋发光朱金锦鲤鱼灯（透光炽红橙金，在深暗墨玉水面上熠熠生辉！）
+    float pulse = 0.90 + 0.10 * sin(u_time * 4.5 + phase * 6.0);
+    float ribs = 0.80 + 0.20 * cos(vUv.x * 6.2831853 * max(4.0, freq));
+    float centerGlow = exp(-pow((vUv.y - 0.48) * 2.1, 2.0));
+    vec3 coreCol = mix(base, vec3(2.95, 1.55, 0.34), centerGlow * 0.54) * ribs * pulse;
+    col = coreCol + vec3(2.35, 0.52, 0.14) * fresnel * 0.48;
+    emissiveKeep = 0.92;
   }
 
-  col += vec3(2.2, 1.65, 0.72) * vRevealLead * 0.68;
+  // 电影级江南水乡大气透视夜雾（远方建筑自然融进暮蓝琥珀夜雾，唯万家灯火穿透薄雾闪耀！）
+  float fogT = clamp((camDist - 24.0) / 106.0, 0.0, 1.0);
+  float fogFactor = smoothstep(0.0, 1.0, fogT) * 0.88;
+  float horizonGlow = exp(-max(0.0, vWorldPos.y - 1.5) * 0.14);
+  vec3 nightFogCol = mix(vec3(0.015, 0.028, 0.064), vec3(0.105, 0.064, 0.044), horizonGlow * 0.66);
+  col = mix(col, nightFogCol, fogFactor * (1.0 - emissiveKeep));
+
+  col += vec3(2.15, 1.42, 0.54) * vRevealLead * 0.52;
   fragColor = vec4(col * gain, 1.0);
 }
 `;
@@ -265,17 +299,22 @@ out float vAlpha;
 
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
-  float h = clamp((wp.y - 0.05) / 11.8, 0.0, 1.0);
-  float front = smoothstep(0.08, 0.80, u_intro);
-  float appear = smoothstep(h - 0.08, h + 0.06, front * 1.12);
+  float distFront = clamp((wp.z + 18.0) / 110.0, 0.0, 1.0);
+  float hNorm = clamp((wp.y + 0.2) / 14.0, 0.0, 1.0);
+  float waveKey = clamp(distFront * 0.72 + hNorm * 0.28, 0.0, 1.0);
+  float front = smoothstep(0.04, 0.84, u_intro);
+  float appear = smoothstep(waveKey - 0.12, waveKey + 0.06, front * 1.15);
   float scatterVis = 1.0 - smoothstep(0.02, 0.34, u_scatter);
   float countdownVis = u_countdown >= 0.0
     ? 1.0 - smoothstep(0.0, 0.38, u_countdown) * (1.0 - u_countdownRestore)
     : 1.0;
-  float shimmer = 0.82 + 0.18 * sin(u_time * 2.5 + aPhase * 6.0);
-  vec3 themeTint = mix(vec3(1.0), normalize(u_palette[0] * 0.7 + u_palette[1] * 0.3 + vec3(0.5)) * 1.48, 0.16);
+
+  float camDist = length(cameraPosition - wp.xyz);
+  float distFade = 1.0 - smoothstep(28.0, 108.0, camDist) * 0.78;
+  float shimmer = 0.84 + 0.16 * sin(u_time * 2.4 + aPhase * 6.0);
+  vec3 themeTint = mix(vec3(1.0), normalize(u_palette[0] * 0.72 + u_palette[1] * 0.28 + vec3(0.5)) * 1.42, 0.15);
   vColor = aColor * themeTint * shimmer;
-  vAlpha = appear * scatterVis * countdownVis;
+  vAlpha = appear * scatterVis * countdownVis * distFade;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
@@ -291,7 +330,68 @@ void main() {
 }
 `;
 
-// 辽阔深邃暗夜镜湖水面着色器（柔和真实倒映六孔石桥、暖金拱门、象牙高塔、蓝宝石尖塔与烟花！）
+// 柔美通透的粉金/暖玉水晶荷花河灯着色器（如真莲花绢灯浮于墨玉水面，绝无生硬刺眼白线！）
+const GLASS_VS = /* glsl */ `
+uniform float u_time;
+uniform float u_intro;
+uniform float u_scatter;
+uniform float u_countdown;
+uniform float u_countdownRestore;
+
+attribute vec3 aColor;
+attribute vec4 aMatParams;
+
+out vec3 vNormal;
+out vec3 vWorldPos;
+out vec2 vUv;
+out vec3 vColor;
+out float vAlpha;
+
+void main() {
+  vec3 pos = position;
+  float bob = sin(u_time * 1.65 + aMatParams.w * 2.4) * 0.022;
+  pos.y += bob;
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
+  vWorldPos = wp.xyz;
+  vNormal = normalize(mat3(modelMatrix) * normal);
+  vUv = uv;
+  vColor = aColor;
+
+  float appear = smoothstep(0.08, 0.56, u_intro);
+  float scatterVis = 1.0 - smoothstep(0.02, 0.36, u_scatter);
+  float countdownVis = u_countdown >= 0.0
+    ? 1.0 - smoothstep(0.0, 0.36, u_countdown) * (1.0 - u_countdownRestore)
+    : 1.0;
+  vAlpha = appear * scatterVis * countdownVis * aMatParams.z;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+}
+`;
+
+const GLASS_FS = /* glsl */ `
+in vec3 vNormal;
+in vec3 vWorldPos;
+in vec2 vUv;
+in vec3 vColor;
+in float vAlpha;
+
+out vec4 fragColor;
+
+void main() {
+  if (vAlpha <= 0.005) discard;
+  vec3 N = normalize(vNormal);
+  if (!gl_FrontFacing) N = -N;
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float fresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 1.6);
+  // 花心暖金烛光向粉红莲瓣尖温柔晕开
+  float coreWarm = exp(-vUv.y * 3.4);
+  float tipRose = smoothstep(0.35, 0.95, vUv.y);
+  vec3 petalCol = mix(vec3(2.25, 1.35, 0.42), vColor * 1.35, tipRose);
+  vec3 col = petalCol * (0.58 + 0.68 * fresnel) + vec3(2.45, 1.65, 0.52) * coreWarm * 0.52;
+  fragColor = vec4(col * vAlpha * 0.72, vAlpha);
+}
+`;
+
+// 深邃墨玉镜面运河水面着色器（深暗清透夜水基底 + 精致锐利拉丝红金波光，绝不发黄过曝！）
 const GROUND_VS = /* glsl */ `
 out vec3 vWorldPos;
 out vec2 vUv;
@@ -331,16 +431,32 @@ float noise(vec2 p) {
   );
 }
 
-float lakeRipple(vec2 p, float t) {
+float canalRipple(vec2 p, float t) {
   float v = 0.0;
   float a = 0.52;
-  vec2 q = vec2(p.x * 0.45, p.y * 3.6);
+  vec2 q = vec2(p.x * 0.55, p.y * 4.2);
   for (int i = 0; i < 4; i++) {
-    v += a * noise(q + vec2(t * (0.18 + float(i) * 0.08), -t * (0.34 + float(i) * 0.14)));
-    q = q * 2.05 + vec2(11.3, 6.7);
+    v += a * noise(q + vec2(t * (0.14 + float(i) * 0.06), -t * (0.34 + float(i) * 0.14)));
+    q = q * 2.08 + vec2(11.3, 6.7);
     a *= 0.48;
   }
   return v;
+}
+
+float canalCenterX_w(float z) {
+  if (z <= 0.0) {
+    float s = smoothstep(0.0, 22.0, abs(z));
+    return sin(z * 0.042) * 0.92 * s;
+  }
+  float s1 = smoothstep(0.0, 26.0, z);
+  float s2 = smoothstep(12.0, 60.0, z);
+  return sin((z - 1.5) * 0.046) * 2.95 * s1 + sin((z - 14.0) * 0.022) * 2.15 * s2;
+}
+
+float canalHalfW_w(float z) {
+  if (z <= 0.0) return mix(5.65, 6.05, smoothstep(0.0, 28.0, abs(z)));
+  if (z <= 55.0) return mix(5.65, 3.85, smoothstep(0.0, 55.0, z));
+  return mix(3.85, 3.05, smoothstep(55.0, 115.0, z));
 }
 
 void main() {
@@ -350,42 +466,46 @@ void main() {
   if (floorVis <= 0.005) discard;
 
   vec2 xz = vWorldPos.xz;
-  float dist = length(xz);
-  float outerFade = 1.0 - smoothstep(14.5, 26.0, dist);
-  if (outerFade <= 0.005) discard;
+  float z = xz.y;
+  float cx = canalCenterX_w(z);
+  float hw = canalHalfW_w(z);
+  float dx = xz.x - cx;
 
-  float fbm = lakeRipple(xz * 1.12, u_time);
-  float rippleBand = 0.36 + 0.96 * pow(smoothstep(0.34, 0.84, fbm), 2.1);
-  float microGlint = pow(smoothstep(0.66, 0.94, lakeRipple(xz * 2.5 + vec2(2.7, 5.1), u_time * 1.2)), 3.4);
-  float warpX = (fbm - 0.5) * 0.78;
+  float inCanal = 1.0 - smoothstep(hw - 0.12, hw + 0.85, abs(dx));
+  float zFade = smoothstep(-46.0, -32.0, z) * (1.0 - smoothstep(82.0, 114.0, z));
+  if (inCanal * zFade <= 0.005) discard;
 
-  // 深邃静谧皇家蓝湖底
-  vec3 col = vec3(0.008, 0.018, 0.052) * (0.65 + 0.55 * fbm);
-  float frontLake = smoothstep(-1.4, -2.5, xz.y);
+  float fbm = canalRipple(xz * 1.05, u_time);
+  // 清晰锐利的横向镜波断续条纹（暗水底与亮金波形成强烈电影对比，绝不糊成一片黄！）
+  float rippleStreak = pow(smoothstep(0.42, 0.88, fbm), 2.8);
+  float microGlint = pow(smoothstep(0.70, 0.95, canalRipple(xz * 2.6 + vec2(3.1, 4.7), u_time * 1.15)), 3.6);
+  float warpX = (fbm - 0.5) * 0.72;
 
-  // 1. 暖金主拱门在湖面的温暖拉丝倒影
-  float portalRefl = exp(-pow((xz.x + warpX * 0.28) / 0.82, 2.0)) * exp(-pow((xz.y + 4.8) / 4.2, 2.0));
-  col += vec3(1.28, 0.78, 0.30) * portalRefl * frontLake * (0.28 + 0.96 * rippleBand + 0.82 * microGlint);
+  // 深邃克制的墨玉夜水底映（为纯粒子星桥、纯粒子画舫乌篷船、纯粒子荷灯锦鲤提供深幽镜面衬底！）
+  vec3 col = vec3(0.003, 0.008, 0.022) * (0.65 + 0.50 * fbm);
 
-  // 2. 纤长城堡主塔群的月光象牙与蓝宝石拉丝倒影
-  float castleBody = exp(-pow((xz.x + warpX * 0.38) / 2.6, 2.0)) * exp(-pow((xz.y + 5.8) / 4.8, 2.0));
-  col += vec3(0.46, 0.48, 0.68) * castleBody * frontLake * (0.20 + 0.55 * rippleBand);
-  float spireBlue = exp(-pow((xz.x + 0.35 + warpX * 0.42) / 1.85, 2.0)) * exp(-pow((xz.y + 8.6) / 4.2, 2.0));
-  col += vec3(0.18, 0.46, 1.18) * spireBlue * frontLake * (0.18 + 0.68 * rippleBand);
+  // 1. 紧贴两岸的微弱红金水波暗映（绝不抢纯粒子倒影主戏！）
+  float distFromBank = max(0.0, hw - abs(dx + warpX * 0.32));
+  float bankBand = exp(-distFromBank * 1.45);
+  float lanternPulse = 0.50 + 0.50 * pow(0.5 + 0.5 * cos(z * 1.55 + warpX * 0.7), 3.0);
+  vec3 bankWarm = mix(vec3(0.45, 0.20, 0.05), vec3(0.62, 0.12, 0.05), lanternPulse * 0.58);
+  col += bankWarm * bankBand * (0.08 + 0.48 * rippleStreak + 0.36 * microGlint);
 
-  // 3. 左右大烟花与孔明灯的绚丽暖粉/金/蓝倒影
-  float leftShow = exp(-pow((xz.x - 6.8 + warpX * 0.65) / 4.2, 2.0)) * exp(-pow((xz.y + 6.2) / 5.2, 2.0));
-  float rightShow = exp(-pow((xz.x + 6.8 + warpX * 0.65) / 4.2, 2.0)) * exp(-pow((xz.y + 6.2) / 5.2, 2.0));
-  col += vec3(0.95, 0.48, 0.52) * leftShow * frontLake * (0.14 + 0.64 * rippleBand + 0.52 * microGlint);
-  col += vec3(1.05, 0.64, 0.34) * rightShow * frontLake * (0.14 + 0.64 * rippleBand + 0.52 * microGlint);
+  // 2. 主星桥下方柔光波纹底衬
+  float bridgeReflZ = exp(-pow((z + 3.8) / 4.2, 2.0)) + exp(-pow((z - 3.6) / 3.8, 2.0)) * 0.5;
+  float bridgeSpan = exp(-pow((dx + warpX * 0.28) / 4.6, 2.0));
+  col += vec3(0.48, 0.24, 0.07) * bridgeReflZ * bridgeSpan * (0.05 + 0.38 * rippleStreak + 0.34 * microGlint);
 
-  // 4. 六孔石桥沿线 8 盏路灯的温暖倒影水柱
-  float lampWave = pow(max(0.0, cos((xz.x + warpX * 0.22) * 0.92)), 18.0)
-                 * smoothstep(11.6, 1.4, abs(xz.x))
-                 * exp(-pow((xz.y + 3.6) / 1.8, 2.0));
-  col += vec3(1.38, 0.92, 0.38) * lampWave * frontLake * (0.34 + 0.88 * rippleBand);
+  // 3. 河心冷月青蓝镜面微光
+  float centerMoon = exp(-pow((dx + warpX * 0.42) / (hw * 0.68), 2.0));
+  col += vec3(0.06, 0.13, 0.28) * centerMoon * (0.14 + 0.30 * rippleStreak);
+  col += vec3(0.58, 0.34, 0.12) * centerMoon * microGlint * 0.28;
 
-  fragColor = vec4(col * outerFade * floorVis, outerFade * floorVis);
+  float farGlow = smoothstep(42.0, 102.0, z);
+  col = mix(col, vec3(0.11, 0.07, 0.04), farGlow * 0.38);
+
+  float alpha = inCanal * zFade * floorVis;
+  fragColor = vec4(col * alpha, alpha);
 }
 `;
 
@@ -446,7 +566,19 @@ export function createDioramaMaterials(initialTheme) {
     blending: THREE.AdditiveBlending,
   });
 
-  const groundUniforms = { ...sharedUniforms, u_groundMode: { value: 3 } };
+  const glowGlass = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms: sharedUniforms,
+    vertexShader: GLASS_VS,
+    fragmentShader: GLASS_FS,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+
+  const groundUniforms = { ...sharedUniforms, u_groundMode: { value: 0 } };
   const ground = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     uniforms: groundUniforms,
@@ -475,11 +607,13 @@ export function createDioramaMaterials(initialTheme) {
     groundUniforms,
     solidArch,
     filigreeLine,
+    glowGlass,
     ground,
     fountainArc,
     dispose() {
       solidArch.dispose();
       filigreeLine.dispose();
+      glowGlass.dispose();
       ground.dispose();
       fountainArc.dispose();
     },

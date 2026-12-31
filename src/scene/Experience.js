@@ -70,10 +70,14 @@ void main() {
   color = pow(color, vec3(1.04));
 
   vec2 uv = (vUv - 0.5) * vec2(u_aspect, 1.0);
-  vec3 sky = u_skyBase + u_skyGlow * exp(-dot(uv, uv) * 1.25);
+  // 江南深邃暮蓝夜空渐变（顶部深墨蓝 -> 天际暮青蓝 + 万家灯火琥珀地平线柔晕）
+  float skyH = clamp(vUv.y, 0.0, 1.0);
+  vec3 sky = mix(u_skyGlow * 1.15, u_skyBase, smoothstep(0.45, 0.98, skyH));
+  float horizonGlow = exp(-pow((vUv.y - 0.58) * 5.2, 2.0)) * exp(-pow(uv.x * 0.62, 2.0));
+  sky += vec3(0.068, 0.040, 0.024) * horizonGlow;
   vec2 floorCloud = uv - vec2(0.0, -0.34);
   float haze = exp(-((floorCloud.x * floorCloud.x) / 0.22 + (floorCloud.y * floorCloud.y) / 0.048));
-  sky += u_floorHaze * haze;
+  sky += u_floorHaze * haze * 0.45;
 
   float vig = 1.0 - 0.22 * smoothstep(0.30, 1.35, length(uv));
   vec3 finalCol = (color + sky) * vig;
@@ -134,6 +138,7 @@ export class Experience {
     this.countdownElapsed = null;
     this.fireworkCountdown = false;
     this.autoRotate = true;
+    this._autoYawDir = 1;
 
     this.introDuration = 3.6;
     this.introElapsed = 0;
@@ -144,9 +149,9 @@ export class Experience {
 
     const baseDist = this._defaultDistance();
     const camCfg = this.sceneStyle.camera;
-    this.yaw = camCfg.yaw - 0.55;
-    this.pitch = camCfg.pitch - 0.06;
-    this.distance = baseDist * 1.18;
+    this.yaw = camCfg.yaw - 0.26;
+    this.pitch = camCfg.pitch + 0.03;
+    this.distance = baseDist * 1.16;
     this.targetYaw = camCfg.yaw;
     this.targetPitch = camCfg.pitch;
     this.targetDistance = baseDist;
@@ -229,7 +234,7 @@ export class Experience {
   _initScene() {
     this.scene = new THREE.Scene();
     this.photoScene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(47, 1, 0.1, 180);
+    this.camera = new THREE.PerspectiveCamera(47, 1, 0.1, 320);
 
     this.treeParticles = new TreeParticles(this.targetTheme, this.sceneStyleId);
     this.ribbonMesh = new RibbonMesh(this.targetTheme, this.sceneStyleId);
@@ -241,7 +246,8 @@ export class Experience {
     this.skyLanterns = new SkyLanterns(this.targetTheme);
     this.skyLanterns.setDensity(this.sceneStyle?.lanternDensity ?? 1.0);
     this.cartoonFireworks = new CartoonFireworks();
-    this.cartoonFireworks.setPace(this.sceneStyle?.cartoonPace ?? 1.0);
+    const cartoonPace = this.sceneStyle?.cartoonPace ?? 0;
+    if (cartoonPace > 0) this.cartoonFireworks.setPace(cartoonPace);
     this.photoWall = new PhotoWall(this.renderer);
     this.photoFireworks = new PhotoFireworks((playing, failed, completion) => {
       if (completion) {
@@ -391,7 +397,9 @@ export class Experience {
     this.sceneDiorama?.setSceneStyle(this.sceneStyleId);
     this.skyLanterns?.setDensity(nextStyle.lanternDensity);
     this.ambientFireworks?.setPace(nextStyle.fireworkPace);
-    this.cartoonFireworks?.setPace(nextStyle.cartoonPace);
+    if ((nextStyle.cartoonPace ?? 0) > 0) {
+      this.cartoonFireworks?.setPace(nextStyle.cartoonPace);
+    }
     const ms = Math.round(performance.now() - t0);
 
     // 切换场景时优雅回到正景黄金机位，确保新主体第一眼构图完整
@@ -407,7 +415,9 @@ export class Experience {
       this.sparkBurst.trigger(this._crownVec, this.targetTheme.sparkColors);
       this.treeParticles.triggerPulse(this._crownVec);
       this.ambientFireworks?.triggerSceneSwitchSalvo();
-      this.cartoonFireworks?.triggerSceneSwitchSalvo();
+      if ((nextStyle.cartoonPace ?? 0) > 0) {
+        this.cartoonFireworks?.triggerSceneSwitchSalvo();
+      }
     }
 
     this.onStatus({
@@ -609,9 +619,9 @@ export class Experience {
     this.introCompleted = false;
     const baseDist = this._defaultDistance();
     const cam = this.sceneStyle.camera;
-    this.yaw = cam.yaw - 0.55;
-    this.pitch = cam.pitch - 0.06;
-    this.distance = baseDist * 1.18;
+    this.yaw = cam.yaw - 0.26;
+    this.pitch = cam.pitch + 0.03;
+    this.distance = baseDist * 1.16;
     this.targetYaw = cam.yaw;
     this.targetPitch = cam.pitch;
     this.targetDistance = baseDist;
@@ -622,7 +632,11 @@ export class Experience {
     this._setPointerNDC(clientX, clientY);
     this.triggerSparkAtNDC(this._ndc.x, this._ndc.y);
     if (this.mode === 'TREE' && this.introProgress >= 0.72 && !this.photoFireworks.playing) {
-      this.cartoonFireworks?.launchNow(this.camera);
+      if ((this.sceneStyle?.cartoonPace ?? 0) > 0) {
+        this.cartoonFireworks?.launchNow(this.camera);
+      } else {
+        this.ambientFireworks?.launchAtClick(this.camera, this._ndc.x, this._ndc.y, this.targetTheme.sparkColors);
+      }
     }
   }
 
@@ -1050,7 +1064,8 @@ export class Experience {
         const yawDir = e.pointerType === 'touch' || this.mobile ? 1 : -1;
         const rotated = isLandscapeRotated();
         this.targetYaw += (rotated ? dy : dx) * 0.0065 * yawDir;
-        this.targetPitch = clamp(this.targetPitch + (rotated ? -dx : dy) * 0.0048, -0.08, 1.12);
+        const minPitch = this.mode === 'SCATTER' ? -0.08 : 0.09;
+        this.targetPitch = clamp(this.targetPitch + (rotated ? -dx : dy) * 0.0048, minPitch, 1.12);
       } else if (this.dragging.size === 2) {
         const pts = [...this.dragging.values()];
         const d = Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]);
@@ -1121,7 +1136,9 @@ export class Experience {
           this.sparkBurst.trigger(this._crownVec, this.targetTheme.sparkColors);
           this.treeParticles.triggerPulse(this._crownVec);
           this.ambientFireworks?.triggerWelcomeSalvo();
-          this.cartoonFireworks?.triggerWelcomeSalvo();
+          if ((this.sceneStyle?.cartoonPace ?? 0) > 0) {
+            this.cartoonFireworks?.triggerWelcomeSalvo();
+          }
         }
         if (!this.introUiRevealed && this.introProgress >= 0.72) {
           this.introUiRevealed = true;
@@ -1134,8 +1151,16 @@ export class Experience {
       }
 
       if (!this.dragging.size && !this._handDetected && this.autoRotate && this.mode !== 'FOCUS' && !this.hoveredPhotoId) {
-        const rotSpeed = this.mode === 'SCATTER' ? 0.045 : 0.036;
-        this.targetYaw += dt * rotSpeed;
+        if (this.mode === 'SCATTER') {
+          this.targetYaw += dt * 0.045;
+        } else {
+          // 江南运河长景优雅左右缓摇巡游，始终面向万家灯火星桥纵深盛景
+          const baseYaw = this.sceneStyle?.camera?.yaw ?? -Math.PI / 2;
+          const swayLimit = 0.28;
+          if (this.targetYaw > baseYaw + swayLimit) this._autoYawDir = -1;
+          else if (this.targetYaw < baseYaw - swayLimit) this._autoYawDir = 1;
+          this.targetYaw += dt * 0.026 * (this._autoYawDir || 1);
+        }
       }
 
       const camDamp = 1 - Math.exp(-dt * (this.introProgress < 0.9 ? 3.2 : 11.0));
@@ -1176,7 +1201,7 @@ export class Experience {
         this.camera,
         pixelScale,
         this.introProgress,
-        suppressShow
+        suppressShow || (this.sceneStyle?.cartoonPace ?? 0) <= 0
       );
       for (const star of this.shootingStars) {
         star.update(dt, this.camera, this.introProgress, this.lerpState.ribbonColor);

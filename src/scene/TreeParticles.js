@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DEFAULT_SCENE_STYLE, resolveSceneStyle } from '../config/scenes.js';
 import { TAU, clamp, smooth, RNG } from './builders/common.js';
-import { buildDisneyCastleScene } from './builders/disneyCastleBuilder.js';
+import { buildJiangnanScene } from './builders/jiangnanBuilder.js';
 
 const LANTERN_BOTTOM = 2.45;
 const LANTERN_TOP = 8.05;
@@ -107,6 +107,22 @@ vec2 rot2(vec2 v, float a) {
   float c = cos(a);
   float s = sin(a);
   return mat2(c, -s, s, c) * v;
+}
+
+float canalCenterX_vs(float z) {
+  if (z <= 0.0) {
+    float s = smoothstep(0.0, 22.0, abs(z));
+    return sin(z * 0.042) * 0.92 * s;
+  }
+  float s1 = smoothstep(0.0, 26.0, z);
+  float s2 = smoothstep(12.0, 60.0, z);
+  return sin((z - 1.5) * 0.046) * 2.95 * s1 + sin((z - 14.0) * 0.022) * 2.15 * s2;
+}
+
+float canalHalfW_vs(float z) {
+  if (z <= 0.0) return mix(5.65, 6.05, smoothstep(0.0, 28.0, abs(z)));
+  if (z <= 55.0) return mix(5.65, 3.85, smoothstep(0.0, 55.0, z));
+  return mix(3.85, 3.05, smoothstep(55.0, 115.0, z));
 }
 
 vec3 butterflyCurve(float s) {
@@ -254,6 +270,53 @@ void main() {
     pTree.y += aAnim.y * sin(u_time * 0.72 + aAnim.z);
     pTree.x += aAnim.w * sin(u_time * 0.40 + aAnim.z * 1.3);
     pTree.z += aAnim.w * 0.55 * cos(u_time * 0.35 + aAnim.z * 0.9);
+  } else if (animType == 11) {
+    // 纯粒子江南乌篷船 / 雕花彩灯画舫：实时沿蜿蜒运河顺流穿桥航行 + 船身柔波起伏！
+    // position = 船体局部坐标(lx, ly, lz); aAnim = [11, z0, laneOffset, dirSignedScale]; aSpeed = 航速
+    float dir = aAnim.w >= 0.0 ? 1.0 : -1.0;
+    float sc = abs(aAnim.w);
+    float zSpan = 90.0;
+    float zMin = -20.0;
+    float zBoat = mod(aAnim.y + u_time * aSpeed * dir - zMin, zSpan) + zMin;
+    float cx = canalCenterX_vs(zBoat);
+    float slope = (canalCenterX_vs(zBoat + 0.3) - canalCenterX_vs(zBoat - 0.3)) / 0.6;
+    // 临近石拱桥洞时自然微靠河心穿行
+    float nearArch = max(
+      exp(-pow(zBoat / 3.4, 2.0)),
+      max(exp(-pow((zBoat - 27.5) / 3.4, 2.0)), exp(-pow((zBoat - 55.5) / 3.4, 2.0)))
+    );
+    float hwRatio = canalHalfW_vs(zBoat) / 5.65;
+    float laneX = aAnim.z * mix(1.0, 0.42, nearArch) * hwRatio;
+    float bx = cx + laneX + sin(u_time * 0.45 + aPhase) * 0.12;
+    float yaw = atan(slope * dir, dir) + sin(u_time * 0.55 + aPhase) * 0.035;
+
+    vec3 loc = position * sc;
+    // 船尾粒子水花尾迹微颤
+    float wakeRipple = smoothstep(-1.2, -2.8, position.z) * 0.05 * sin(u_time * 4.5 + position.z * 6.0 + aPhase);
+    loc.x += wakeRipple;
+    loc.xz = rot2(loc.xz, yaw);
+    float bob = 0.032 * sin(u_time * 1.75 + aPhase);
+    pTree = vec3(bx + loc.x, max(0.03, loc.y + bob), zBoat + loc.z);
+    // 远近两端柔和淡入淡出
+    animFade = smoothstep(zMin, zMin + 3.0, zBoat) * (1.0 - smoothstep(zMin + zSpan - 4.0, zMin + zSpan, zBoat));
+  } else if (animType == 12) {
+    // 纯粒子游弋发光锦鲤鱼灯：沿椭圆水波轨迹灵动摆尾游动！
+    // position = (centerX, localY, centerZ); aAnim = [12, localFwd, localSide, orbitRx]; aSpeed = 角速度
+    float a = u_time * aSpeed + aPhase;
+    float rx = aAnim.w;
+    float rz = rx * 1.55;
+    vec2 posXZ = position.xz + vec2(cos(a) * rx, sin(a) * rz);
+    float sgn = aSpeed >= 0.0 ? 1.0 : -1.0;
+    vec2 vel = normalize(vec2(-sin(a) * rx, cos(a) * rz) * sgn + vec2(0.0001));
+    vec2 rightV = vec2(vel.y, -vel.x);
+    float fwd = aAnim.y;
+    float side = aAnim.z;
+    // 优雅 S 形摆尾鱼身曲线（尾部大幅度摇曳，头部稳健领航！）
+    float tailFactor = smoothstep(0.15, -0.65, fwd);
+    float wag = sin(u_time * 7.6 + aPhase * 3.0 - fwd * 5.4) * (0.04 + 0.30 * tailFactor);
+    vec2 pXZ = posXZ + vel * fwd + rightV * (side + wag);
+    pTree = vec3(pXZ.x, position.y + 0.025 * sin(u_time * 2.4 + aPhase), pXZ.y);
+    animGlow = 0.16 * (0.5 + 0.5 * sin(u_time * 4.2 + aPhase));
   } else if (kind == 14) {
     pTree.y += 0.14 * sin(u_time * aSpeed + aPhase);
     pTree.xz += 0.16 * vec2(sin(u_time * 0.19 + aPhase), cos(u_time * 0.17 + aPhase));
@@ -263,7 +326,7 @@ void main() {
     animGlow = max(0.0, flame * 10.0);
   }
 
-  // 2. 开场自底向上螺旋点亮动画
+  // 开场自近景向远景万家灯火层层星光点亮（兼容所有纯粒子建筑、星桥、游船与万家灯火！）
   float introFade = 1.0;
   float introLead = 0.0;
   float introScale = 1.0;
@@ -272,38 +335,29 @@ void main() {
     if (kind == 4 || kind == 5 || kind == 12) {
       introFade = smoothstep(0.0, 0.24, u_intro);
     } else if (kind == 0 || kind == 6 || kind == 7 || kind == 13 || kind == 14) {
-      float floorP = smoothstep(0.0, 0.36, u_intro);
+      float floorP = smoothstep(0.0, 0.38, u_intro);
       if (floorP <= 0.001) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         gl_PointSize = 0.0;
         return;
       }
-      pTree.xz = rot2(pTree.xz * mix(0.18, 1.0, floorP), (1.0 - floorP) * 1.6);
       introFade = floorP;
       introScale = mix(0.45, 1.0, floorP);
-    } else if (animType == 1 || animType == 10 || animType == 5) {
-      float fxP = smoothstep(0.36, 0.86, u_intro);
-      if (fxP <= 0.001) {
-        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-        gl_PointSize = 0.0;
-        return;
-      }
-      introFade = fxP;
-      introScale = mix(0.4, 1.0, fxP);
     } else {
-      float h = clamp((position.y - 0.25) / 10.2, 0.0, 1.0);
-      float front = smoothstep(0.10, 0.78, u_intro);
-      float appear = smoothstep(h - 0.09, h + 0.07, front * 1.08);
+      float zKey = clamp((pTree.z + 18.0) / 112.0, 0.0, 1.0);
+      float hKey = clamp((pTree.y - 0.1) / 11.5, 0.0, 1.0);
+      float waveKey = clamp(zKey * 0.65 + hKey * 0.35, 0.0, 1.0);
+      float front = smoothstep(0.06, 0.82, u_intro);
+      float appear = smoothstep(waveKey - 0.12, waveKey + 0.06, front * 1.14);
       if (appear <= 0.001) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         gl_PointSize = 0.0;
         return;
       }
-      pTree.xz = rot2(pTree.xz * mix(1.22, 1.0, appear), (1.0 - appear) * 1.15);
-      pTree.y -= (1.0 - appear) * 0.48;
+      pTree.y -= (1.0 - appear) * 0.35;
       introFade = appear;
-      introScale = mix(0.38, 1.0, appear);
-      introLead = sin(appear * 3.14159265) * 1.25 * (1.0 - smoothstep(0.76, 0.92, u_intro));
+      introScale = mix(0.40, 1.0, appear);
+      introLead = sin(appear * 3.14159265) * 1.05 * (1.0 - smoothstep(0.76, 0.94, u_intro));
     }
   }
 
@@ -442,13 +496,13 @@ void main() {
     col *= mix(0.86 + 0.14 * smoothstep(-0.75, 0.75, facing), 1.0, morph * 0.65);
   }
 
-  // 大气透视
+  // 大气透视（支持百米纵深万家灯火远景，远方万户暖光依然晶莹清晰）
   if (kind != 4 && kind != 6) {
-    float depthNorm = clamp((clip.w - 10.0) / 34.0, 0.0, 1.0);
-    float depthAtten = mix(1.10, 0.74, depthNorm);
+    float depthNorm = clamp((clip.w - 14.0) / 112.0, 0.0, 1.0);
+    float depthAtten = mix(1.10, 0.78, depthNorm);
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    vec3 atmoTint = vec3(luma) * 0.84 + u_skyAtmo * 12.0;
-    col = mix(col, atmoTint, depthNorm * 0.18) * depthAtten;
+    vec3 atmoTint = vec3(luma) * 0.86 + u_skyAtmo * 10.0;
+    col = mix(col, atmoTint, depthNorm * 0.16) * depthAtten;
   }
 
   // 外盘柔和渐暗
@@ -575,11 +629,11 @@ void main() {
     float tassel = exp(-abs(q.x) * 22.0) * smoothstep(-0.44, -0.52, q.y) * (1.0 - smoothstep(-0.88, -0.96, q.y));
     float halo = exp(-dot(q - vec2(0.0, 0.04), q - vec2(0.0, 0.04)) * 3.4) * 0.45;
     float flicker = 0.90 + 0.10 * sin(u_time * 5.8 + v_phase * 4.7);
-    vec3 silk = mix(vec3(1.52, 0.14, 0.05), vec3(2.35, 0.86, 0.16), clamp(candle * 1.15, 0.0, 1.0)) * ribs;
-    vec3 core = vec3(2.95, 2.25, 0.98) * exp(-dot(q - vec2(0.0, 0.02), q - vec2(0.0, 0.02)) * 26.0);
-    vec3 gold = vec3(2.25, 1.55, 0.42) * caps + vec3(1.95, 0.42, 0.12) * tassel;
-    vec3 finalC = (silk + core) * bodyMask + gold + vec3(1.65, 0.32, 0.08) * halo;
-    fragColor = vec4(finalC * flicker * 0.88, 1.0);
+    vec3 silk = mix(vec3(1.82, 0.10, 0.04), vec3(2.65, 0.72, 0.12), clamp(candle * 1.15, 0.0, 1.0)) * ribs;
+    vec3 core = vec3(3.15, 2.05, 0.72) * exp(-dot(q - vec2(0.0, 0.02), q - vec2(0.0, 0.02)) * 28.0);
+    vec3 gold = vec3(2.25, 1.45, 0.36) * caps + vec3(2.15, 0.34, 0.10) * tassel;
+    vec3 finalC = (silk + core) * bodyMask + gold + vec3(1.95, 0.28, 0.06) * halo;
+    fragColor = vec4(finalC * flicker * 0.96, 1.0);
     return;
   } else {
     glow = 0.95 * exp(-rr * 7.0) + 0.025 * exp(-rr * 2.0);
@@ -881,9 +935,9 @@ export class TreeParticles {
     this.points.frustumCulled = false;
     this.points.renderOrder = 3;
 
-    // 独立八芒迎新星愿晨星（精准闪耀于迪士尼金色飞星大弧线的流星头部！）
-    const starX = -4.15;
-    const starZ = 0.55;
+    // 独立八芒迎新星愿晨星（远悬于江南天际，星云模式飞向中央）
+    const starX = 0.0;
+    const starZ = 48.0;
     this.starGeometry = new THREE.BufferGeometry();
     this.starGeometry.setAttribute('position', new THREE.Float32BufferAttribute([starX, styleCfg.starHeight, starZ], 3));
     this.starUniforms = {
@@ -988,13 +1042,13 @@ export class TreeParticles {
     this.bigSnowUniforms.u_skySpriteMode.value = cfg.skySpriteMode;
 
     const starPosAttr = this.starGeometry.getAttribute('position');
-    starPosAttr.setXYZ(0, -4.15, cfg.starHeight, 0.55);
+    starPosAttr.setXYZ(0, 0.0, cfg.starHeight, 48.0);
     starPosAttr.needsUpdate = true;
   }
 
   rebuild(qualityScale, sizeBoost = 1.14, sceneStyle = this.sceneStyle) {
     this._applySceneMeta(sceneStyle);
-    const data = buildDisneyCastleScene(qualityScale, this.sceneStyle);
+    const data = buildJiangnanScene(qualityScale, this.sceneStyle);
 
     this.particleCount = data.positions.length / 3 + 1;
     this.uniforms.u_densityNormalizer.value = clamp(Math.pow(0.75 / qualityScale, 0.55), 0.75, 2.15);
